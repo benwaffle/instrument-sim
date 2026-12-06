@@ -3,45 +3,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>body { margin: 0; }</style>
-<title>Bell's-Eye View</title>
+<title>Ballad for Five Brass</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
-  /* Layout: one full-bleed stage. The horns float in the spotlight, the melody runs along the floor, the transport sits on the footlights. */
+  /* Layout: a header, the visualization filling the middle, the transport along the bottom. The mix panel floats over the lower right. */
   :root {
     color-scheme: dark;
     --stage: #0e0a14;
-    --stage-lit: #2a1d30;
     --brass: #e2a93b;
     --brass-hot: #fff3d0;
-    --ember: #b8482a;
-    --breath: #86bdd3;
     --ink: #f0e7d8;
     --dim: #8d8298;
     --display: "Limelight", "Rockwell", Georgia, serif;
     --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
   }
   html, body { height: 100%; }
-  body { background: var(--stage); color: var(--ink); font-family: var(--mono); overflow: hidden; }
-  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  #stage { cursor: grab; touch-action: none; }
-  #stage:active { cursor: grabbing; }
-  #ribbon { pointer-events: none; }
-  .overlay {
-    position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between;
-    pointer-events: none;
-    padding-block: calc(env(safe-area-inset-top, 0px) + 18px) calc(env(safe-area-inset-bottom, 0px) + 18px);
+  body {
+    background: var(--stage); color: var(--ink); font-family: var(--mono); overflow: hidden;
+    display: flex; flex-direction: column; gap: 12px; box-sizing: border-box;
+    padding-block: calc(env(safe-area-inset-top, 0px) + 14px) calc(env(safe-area-inset-bottom, 0px) + 14px);
     padding-left: max(16px, env(safe-area-inset-left, 0px));
     padding-right: max(16px, env(safe-area-inset-right, 0px));
   }
-  .top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px 16px; }
-  .top > div { min-width: 0; }
-  h1 { font: 400 clamp(1.4rem, 3.4vw, 2.2rem) var(--display); margin: 0; color: var(--brass); letter-spacing: 0.02em; }
-  .about { color: var(--dim); font-size: 0.8rem; line-height: 1.5; margin: 0.4rem 0 0; max-width: 38ch; }
-  .now { text-align: right; margin-left: auto; }
-  #note { font: 400 clamp(1.4rem, 3.4vw, 2.2rem) var(--display); min-height: 1.2em; white-space: nowrap; }
-  #gesture { color: var(--dim); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.14em; min-height: 1.3em; margin-top: 0.4rem; }
-  .transport { display: flex; align-items: center; gap: 14px; pointer-events: auto; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px 16px; }
+  h1 { font: 400 clamp(1.2rem, 3vw, 1.8rem) var(--display); margin: 0; color: var(--brass); letter-spacing: 0.02em; }
+  .about { color: var(--dim); font-size: 0.75rem; margin: 0.2rem 0 0; }
+  .stagewrap { flex: 1; min-height: 0; border-radius: 14px; overflow: hidden; }
+  #view { width: 100%; height: 100%; display: block; }
+  .transport { display: flex; align-items: center; gap: 14px; }
   button {
     font: 500 0.8rem var(--mono); text-transform: uppercase; letter-spacing: 0.14em;
     color: var(--stage); background: var(--brass); border: 0; border-radius: 999px;
@@ -53,22 +43,23 @@
   #clock { color: var(--dim); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
   button.quiet { background: transparent; color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); min-width: 0; }
   button.quiet:hover, button.quiet[aria-expanded="true"] { background: var(--brass); color: var(--stage); }
-  /* The mix panel: a sheet above the transport, on the right where there is room, full width on a phone. */
-  #mix {
-    position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 84px);
-    width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 190px); overflow-y: auto; box-sizing: border-box;
-    background: rgba(14, 10, 20, 0.92); border: 1px solid rgba(226, 169, 59, 0.35); border-radius: 14px;
-    padding: 14px 16px 16px; font-size: 0.75rem; backdrop-filter: blur(8px);
-  }
-  #mix[hidden] { display: none; }
-  #mix h2 { font: 500 0.7rem var(--mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--dim); margin: 14px 0 8px; }
-  #mix h2:first-child { margin-top: 0; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; }
   .chips button {
     min-width: 0; padding: 0.45rem 0.7rem; font-size: 0.7rem; letter-spacing: 0.06em;
     background: var(--brass); color: var(--stage);
   }
-  .chips button[aria-pressed="false"] { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--dim); text-decoration: line-through; }
+  .chips button[aria-pressed="false"] { background: transparent; color: var(--dim); box-shadow: inset 0 0 0 1px var(--dim); }
+  #chips button[aria-pressed="false"] { text-decoration: line-through; }
+  .chips button.quiet { background: transparent; color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); }
+  #mix {
+    position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(env(safe-area-inset-bottom, 0px) + 78px);
+    width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 170px); overflow-y: auto; box-sizing: border-box;
+    background: rgba(14, 10, 20, 0.94); border: 1px solid rgba(226, 169, 59, 0.35); border-radius: 14px;
+    padding: 14px 16px 16px; font-size: 0.75rem; backdrop-filter: blur(8px);
+  }
+  #mix[hidden] { display: none; }
+  #mix h2 { font: 500 0.7rem var(--mono); text-transform: uppercase; letter-spacing: 0.14em; color: var(--dim); margin: 14px 0 8px; }
+  #mix h2:first-child { margin-top: 0; }
   .dial { display: grid; grid-template-columns: 9.5rem 1fr 3.2rem; align-items: center; gap: 8px; margin: 5px 0; }
   .dial output { text-align: right; color: var(--brass); font-variant-numeric: tabular-nums; }
   .mix-actions { display: flex; gap: 8px; margin-top: 14px; }
@@ -84,33 +75,30 @@
     background: rgba(255, 243, 208, 0.28); border-inline: 2px solid var(--brass-hot); border-radius: 3px;
   }
   #loop-region[hidden] { display: none; }
-  .chips button.quiet { background: transparent; color: var(--brass); box-shadow: inset 0 0 0 1px var(--brass); text-decoration: none; }
   #loop-readout { align-self: center; color: var(--brass); font-variant-numeric: tabular-nums; margin-left: 4px; }
 </style>
 
-<canvas id="stage" aria-label="Brass instruments on a stage, glowing and sending out rings as they play"></canvas>
-<canvas id="ribbon" aria-hidden="true"></canvas>
+<header>
+  <div>
+    <h1>Ballad for Five Brass</h1>
+    <p class="about">Synthesized live in your browser. No samples.</p>
+  </div>
+  <div class="chips" role="group" aria-label="Visualization">
+    <button id="view-score" type="button" aria-pressed="false">Score</button>
+    <button id="view-bells" type="button" aria-pressed="false">Bells</button>
+  </div>
+</header>
 
-<div class="overlay">
-  <div class="top">
-    <div>
-      <h1>Bell's-Eye View</h1>
-      <p class="about">Brass synthesized live in your browser. Each ring leaving a bell is one cycle of that horn's sound wave: round when soft, jagged when loud. Drag to look around; open Mix to solo parts, loop a section and shape the tone.</p>
-    </div>
-    <div class="now">
-      <div id="note"></div>
-      <div id="gesture">Press play</div>
-    </div>
+<div class="stagewrap"><canvas id="view" aria-label="Visualization of the five brass parts as they play"></canvas></div>
+
+<div class="transport">
+  <button id="play" type="button">Play</button>
+  <div class="seekwrap">
+    <div id="loop-region" hidden></div>
+    <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the piece">
   </div>
-  <div class="transport">
-    <button id="play" type="button">Play</button>
-    <div class="seekwrap">
-      <div id="loop-region" hidden></div>
-      <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position in the piece">
-    </div>
-    <span id="clock">0:00</span>
-    <button id="mix-toggle" class="quiet" type="button" aria-expanded="false" aria-controls="mix">Mix</button>
-  </div>
+  <span id="clock">0:00</span>
+  <button id="mix-toggle" class="quiet" type="button" aria-expanded="false" aria-controls="mix">Mix</button>
 </div>
 
 <section id="mix" hidden aria-label="Mix and tone controls">
@@ -134,522 +122,263 @@
   <textarea id="settings" rows="4" readonly hidden aria-label="Current settings"></textarea>
 </section>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="ballad.js"></script>
 <script src="brass.js"></script>
 <script type="module">
 const audio = await createPlayer(BALLAD);
 const DATA = audio.visual;
 const VOICES = DATA.voices;
-const stageCanvas = document.getElementById('stage');
-const ribbonCanvas = document.getElementById('ribbon');
-const ribbon = ribbonCanvas.getContext('2d');
+const canvas = document.getElementById('view');
+const ctx = canvas.getContext('2d');
 const playButton = document.getElementById('play');
 const seek = document.getElementById('seek');
 const clock = document.getElementById('clock');
-const noteLabel = document.getElementById('note');
-const gestureLabel = document.getElementById('gesture');
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-// "?t=26" freezes the scene at that second of the piece, for checking a single frame.
-const stillAt = new URLSearchParams(location.search).get('t');
-const still = stillAt === null ? null : parseFloat(stillAt);
+const query = new URLSearchParams(location.search);
+const still = query.has('t') ? Number(query.get('t')) : null;  // ?t=seconds freezes one frame
+const TAU = Math.PI * 2;
+const clamp01 = x => Math.min(Math.max(x, 0), 1);
 
-// --- colour -------------------------------------------------------------------
-const css = getComputedStyle(document.documentElement);
-const token = name => {
-  const hex = css.getPropertyValue(name).trim().slice(1);
-  return [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
-};
-const C = {
-  stage: token('--stage'), lit: token('--stage-lit'), brass: token('--brass'), hot: token('--brass-hot'),
-  ember: token('--ember'), breath: token('--breath'), dim: token('--dim'),
-};
-const mix = (a, b, x) => a.map((v, i) => Math.round(v + (b[i] - v) * x));
-const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-// Dark tone glows like an ember, bright tone like polished brass in a spotlight.
-const heat = x => x < 0.5 ? mix(C.ember, C.brass, x * 2) : mix(C.brass, C.hot, (x - 0.5) * 2);
+const instrumentCount = {};
+const NAMES = audio.voices.map(instrument => {
+  instrumentCount[instrument] = (instrumentCount[instrument] || 0) + 1;
+  const numbered = audio.voices.filter(other => other === instrument).length > 1;
+  const name = instrument[0].toUpperCase() + instrument.slice(1);
+  return numbered ? `${name} ${instrumentCount[instrument]}` : name;
+});
+const muted = VOICES.map(() => false);
+const loudest = VOICES.map(voice => Math.max(...voice.level));
 
-// --- the synth's control curves -------------------------------------------------
 function at(curve, t) {
-  const x = Math.max(0, Math.min(curve.length - 1.001, t * DATA.rate));
-  const i = Math.floor(x);
-  return curve[i] + (curve[i + 1] - curve[i]) * (x - i);
+  const x = t * DATA.rate, i = Math.min(Math.max(Math.floor(x), 0), curve.length - 2), f = clamp01(x - i);
+  return curve[i] * (1 - f) + curve[i + 1] * f;
 }
-const brightness = (voice, t) => Math.max(0, Math.min(1, (at(voice.corner, t) - 250) / 2600));
-const noteAt = (voice, t) => voice.notes.find(n => t >= n[0] && t < n[1]);
-const NOTE_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
-const GESTURES = [['k', 'shake'], ['r', 'growl'], ['f', 'fall'], ['g', 'scoop'], ['b', 'bend'], ['c', 'swell'],
-                  ['d', 'dying away'], ['h', 'breathy'], ['v', 'vibrato'], ['s', 'slurred']];
-const allPitches = VOICES.flatMap(voice => voice.notes.map(n => n[2]));
-const LOW = Math.min(...allPitches) - 3, HIGH = Math.max(...allPitches) + 3;
+const loudness = (v, t) => (t < 0 || t >= DATA.duration ? 0 : at(VOICES[v].level, t) / loudest[v]);
+const noteAt = (v, t) => VOICES[v].notes.find(note => t >= note[0] && t < note[1]);
+const PITCH_NAMES = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B'];
+const pitchName = midi => PITCH_NAMES[midi % 12] + (Math.floor(midi / 12) - 1);
 
-// One cycle of a horn's waveform as a radius around a circle. The harmonic
-// strengths use the same formula as the synthesizer.
-const POINTS = 96, HARMONICS = 24;
-const gains = new Float32Array(HARMONICS + 1);
-function waveShape(voice, t, out) {
-  const level = at(voice.level, t);
-  const f0 = 440 * Math.pow(2, (at(voice.pitch, t) - 69) / 12);
-  const corner = at(voice.corner, t);
-  let sum = 0;
-  for (let k = 1; k <= HARMONICS; k++) {
-    const fk = k * f0;
-    const radiation = (fk / voice.bell) / Math.sqrt(1 + (fk / voice.bell) ** 2);
-    gains[k] = radiation / (1 + Math.pow(fk / corner, 3.4));
-    sum += gains[k];
-  }
-  const amplitude = 0.5 * Math.pow(level, 0.6) / Math.max(sum, 0.4);
-  const note = noteAt(voice, t);
-  const growl = note && note[3].includes('r') ? 0.06 : 0;
-  for (let i = 0; i < POINTS; i++) {
-    const theta = i / POINTS * 2 * Math.PI;
-    let w = 0;
-    for (let k = 1; k <= HARMONICS; k++) w += gains[k] * Math.sin(k * theta);
-    out[i] = 1 + amplitude * w + growl * Math.sin(23 * theta + t * 60) * Math.pow(level, 0.6);
-  }
-  return level;
-}
-
-// --- the stage --------------------------------------------------------------------
-const three = (r, g, b) => new THREE.Color(r / 255, g / 255, b / 255);
-const renderer = new THREE.WebGLRenderer({ canvas: stageCanvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-renderer.outputEncoding = THREE.sRGBEncoding;
-const scene = new THREE.Scene();
-scene.background = three(...C.stage);
-scene.fog = new THREE.Fog(three(...C.stage), 8, 22);
-const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 80);
-const lookTarget = new THREE.Vector3(0, 1.35, 0);
-
-scene.add(new THREE.HemisphereLight(three(...mix(C.lit, C.hot, 0.5)), three(...C.stage), 0.55));
-const key = new THREE.SpotLight(three(...C.hot), 1.0, 30, 0.55, 0.7, 1.2);
-key.position.set(1.5, 7, 6);
-key.target.position.set(0, 1, 0);
-scene.add(key, key.target);
-const rim = new THREE.DirectionalLight(three(...C.breath), 0.5);
-rim.position.set(-5, 3, -4);
-scene.add(rim);
-
-const floor = new THREE.Mesh(
-  new THREE.CircleGeometry(14, 72),
-  new THREE.MeshStandardMaterial({ color: three(...mix(C.stage, C.lit, 0.3)), roughness: 0.82, metalness: 0.1 }));
-floor.rotation.x = -Math.PI / 2;
-scene.add(floor);
-
-// A soft made-up room for the brass to reflect: warm lamps overhead, dark below.
-function reflections() {
-  const face = paint => {
-    const c = document.createElement('canvas');
-    c.width = c.height = 64;
-    paint(c.getContext('2d'));
-    return c;
-  };
-  const wall = g => {
-    const grad = g.createLinearGradient(0, 0, 0, 64);
-    grad.addColorStop(0, rgba(mix(C.brass, C.hot, 0.5), 1));
-    grad.addColorStop(0.45, rgba(mix(C.lit, C.brass, 0.35), 1));
-    grad.addColorStop(1, rgba(C.stage, 1));
-    g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
-    g.fillStyle = rgba(C.hot, 0.9); g.fillRect(14, 8, 10, 14); g.fillRect(42, 12, 8, 10);
-  };
-  const ceiling = g => {
-    g.fillStyle = rgba(mix(C.brass, C.hot, 0.6), 1); g.fillRect(0, 0, 64, 64);
-    g.fillStyle = rgba(C.hot, 1); g.beginPath(); g.arc(32, 32, 14, 0, 7); g.fill();
-  };
-  const ground = g => { g.fillStyle = rgba(mix(C.stage, C.lit, 0.5), 1); g.fillRect(0, 0, 64, 64); };
-  const cube = new THREE.CubeTexture([face(wall), face(wall), face(ceiling), face(ground), face(wall), face(wall)]);
-  cube.needsUpdate = true;
-  return cube;
-}
-const room = reflections();
-
-// --- building the horns -----------------------------------------------------------
-// Each builder returns a group plus where its bell's mouth is and which way it faces.
-const UP = new THREE.Vector3(0, 1, 0);
-const vec = (x, y, z) => new THREE.Vector3(x, y, z);
-
-function flare(length, throat, mouth, power) {
-  const profile = [];
-  for (let i = 0; i <= 30; i++) {
-    const u = i / 30;
-    profile.push(new THREE.Vector2(throat + (mouth - throat) * Math.pow(u, power), u * length));
-  }
-  return new THREE.LatheGeometry(profile, 48);
-}
-function pipe(points, radius, closed) {
-  const curve = new THREE.CatmullRomCurve3(points.map(p => vec(...p)), !!closed);
-  return new THREE.TubeGeometry(curve, 140, radius, 12, !!closed);
-}
-function along(mesh, from, direction) {
-  // Stands a +Y-built shape at `from`, pointing along `direction`.
-  mesh.position.copy(from);
-  mesh.quaternion.setFromUnitVectors(UP, direction.clone().normalize());
-  return mesh;
-}
-function valves(group, metal, count, origin, spacing, height, radius, axis) {
-  const caps = [];
-  for (let i = 0; i < count; i++) {
-    const base = origin.clone().add(spacing.clone().multiplyScalar(i));
-    group.add(along(new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 20), metal),
-                    base.clone().add(axis.clone().multiplyScalar(height / 2)), axis));
-    const cap = along(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.75, radius * 0.75, height * 0.14, 20), metal),
-                      base.clone().add(axis.clone().multiplyScalar(height * 1.32)), axis);
-    cap.userData = { rest: cap.position.clone(), axis: axis.clone().normalize(), travel: height * 0.24, pressed: 0 };
-    const stem = along(new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.22, radius * 0.22, height * 0.34, 8), metal),
-                       base.clone().add(axis.clone().multiplyScalar(height * 1.12)), axis);
-    group.add(cap, stem);
-    caps.push(cap);
-  }
-  return caps;
-}
-
-function buildTrumpet(metal) {
-  const group = new THREE.Group();
-  group.add(along(new THREE.Mesh(flare(0.5, 0.022, 0.17, 3.4), metal), vec(0, 0, 0.15), vec(0, 0, 1)));
-  // Bell tube back to the tuning slide, under to the valves, round the front and back out to the mouthpiece.
-  group.add(new THREE.Mesh(pipe([[0, 0, 0.16], [0, 0, -0.3], [0, -0.03, -0.39], [0, -0.085, -0.39], [0, -0.115, -0.3],
-                                 [0, -0.115, 0.1], [0.02, -0.1, 0.2], [0.05, -0.05, 0.2], [0.05, -0.03, 0.1],
-                                 [0.05, -0.03, -0.6]], 0.016), metal));
-  group.add(along(new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.034, 0.08, 20), metal), vec(0.05, -0.03, -0.68), vec(0, 0, 1)));
-  const caps = valves(group, metal, 3, vec(0, -0.17, -0.1), vec(0, 0, 0.075), 0.2, 0.026, vec(0, 1, 0));
-  return { group, caps, mouth: vec(0, 0, 0.65), axis: vec(0, 0, 1), radius: 0.17, scale: 1.45 };
-}
-
-function buildHorn(metal) {
-  const group = new THREE.Group();
-  [[0.27, 0.03], [0.24, 0], [0.21, -0.03]].forEach(([radius, z]) => {
-    const coil = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.015, 12, 80), metal);
-    coil.position.z = z;
-    group.add(coil);
-  });
-  const axis = vec(0.72, -0.2, 0.66).normalize();
-  const throat = vec(0.1, -0.22, 0.02);
-  group.add(along(new THREE.Mesh(flare(0.46, 0.03, 0.23, 2.5), metal), throat, axis));
-  group.add(new THREE.Mesh(pipe([[-0.19, 0.19, 0.03], [-0.25, 0.3, 0.07], [-0.3, 0.42, 0.14], [-0.33, 0.5, 0.2]], 0.011), metal));
-  group.add(along(new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.026, 0.06, 16), metal), vec(-0.34, 0.53, 0.22), vec(-0.2, 0.75, 0.5)));
-  const caps = valves(group, metal, 3, vec(-0.07, 0.02, 0.05), vec(0.07, -0.02, 0), 0.07, 0.03, vec(0, 0, 1));
-  return { group, caps, mouth: throat.clone().add(axis.clone().multiplyScalar(0.46)), axis, radius: 0.23, scale: 1.5 };
-}
-
-function buildTuba(metal) {
-  const group = new THREE.Group();
-  group.add(along(new THREE.Mesh(flare(0.8, 0.065, 0.36, 2.7), metal), vec(0.2, 0.2, 0), vec(0, 1, 0)));
-  // Down from the bell, round the bottom bow, up the far side and in to the valves.
-  group.add(new THREE.Mesh(pipe([[0.2, 0.22, 0], [0.2, -0.42, 0], [0.12, -0.62, 0], [-0.1, -0.62, 0], [-0.2, -0.42, 0],
-                                 [-0.2, 0.12, 0], [-0.12, 0.3, 0.04], [0, 0.26, 0.1], [0.03, 0.05, 0.14]], 0.052), metal));
-  group.add(new THREE.Mesh(pipe([[0.03, 0.05, 0.14], [0.08, -0.2, 0.15], [0, -0.38, 0.14], [-0.1, -0.2, 0.15],
-                                 [-0.08, 0.1, 0.17]], 0.028), metal));
-  group.add(new THREE.Mesh(pipe([[-0.08, 0.1, 0.17], [-0.2, 0.34, 0.2], [-0.3, 0.46, 0.26]], 0.014), metal));
-  group.add(along(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.04, 0.08, 16), metal), vec(-0.32, 0.49, 0.28), vec(-0.5, 0.6, 0.4)));
-  const caps = valves(group, metal, 4, vec(-0.07, -0.16, 0.2), vec(0.055, 0, 0), 0.22, 0.024, vec(0, 1, 0));
-  return { group, caps, mouth: vec(0.2, 1.0, 0), axis: vec(0, 1, 0), radius: 0.36, scale: 1.5 };
-}
-
-// Which valves a trumpet player holds down for each written note, from F sharp
-// below the staff upward. Bit 1 is the first valve, 2 the second, 4 the third.
-const TRUMPET_FINGERING = [7, 5, 6, 3, 1, 2, 0, 7, 5, 6, 3, 1, 2, 0, 6, 3, 1, 2, 0, 3, 1, 2, 0, 1, 2, 0, 6, 3, 1, 2, 0, 3, 1];
-const OTHER_FINGERING = [0, 1, 2, 3, 5, 6, 7, 9, 10, 11, 4, 12];
-function fingering(voice, note) {
-  if (!note) return 0;
-  // A B flat trumpet's written note sits a tone above what it sounds.
-  if (voice.instrument === 'trumpet') return TRUMPET_FINGERING[note[2] + 2 - 54] || 0;
-  return OTHER_FINGERING[note[2] % 12];
-}
-
-const RING_LIFE = 2.3, RING_EVERY = 0.075, RINGS = 34;
-const builders = { trumpet: buildTrumpet, horn: buildHorn, tuba: buildTuba };
-const counts = {}, seen = {};
-VOICES.forEach(voice => { counts[voice.instrument] = (counts[voice.instrument] || 0) + 1; });
-
-const horns = VOICES.map(voice => {
-  const metal = new THREE.MeshPhongMaterial({
-    color: three(...C.brass), specular: three(...C.hot), shininess: 70, envMap: room, reflectivity: 0.5,
-    side: THREE.DoubleSide,
-  });
-  const built = builders[voice.instrument](metal);
-  const index = seen[voice.instrument] = (seen[voice.instrument] || 0) + 1;
-  const side = (index - 1) - (counts[voice.instrument] - 1) / 2;  // negative is stage left
-  const group = built.group;
-  group.scale.setScalar(built.scale);
-  if (voice.instrument === 'trumpet') {
-    group.position.set(side * 2.9, 1.2, 2.1);
-    // Turned three-quarters on, so the tubing and valves show as well as the bell.
-    group.rotation.set(-0.12, counts.trumpet > 1 ? -side * 1.6 : 0.75, 0, 'YXZ');
-  } else if (voice.instrument === 'horn') {
-    group.position.set(side * 5.2, 1.85, -0.5);
-    if (side < 0) group.scale.x *= -1;  // the two horns mirror each other
-  } else {
-    group.position.set(side * 1.6, 1.5, -2.0);
-    group.rotation.set(0, -0.35, 0.1);
-  }
-  scene.add(group);
-
-  const light = new THREE.PointLight(three(...C.brass), 0, 7, 1.6);
-  scene.add(light);
-  const rings = [];
-  for (let i = 0; i < RINGS; i++) {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(POINTS * 3), 3));
-    const ring = new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({
-      transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false,
-    }));
-    ring.visible = false;
-    ring.frustumCulled = false;
-    ring.userData = { born: -99, level: 0, origin: vec(0, 0, 0), axis: vec(0, 0, 1) };
-    scene.add(ring);
-    rings.push(ring);
-  }
-  return { voice, group, metal, light, rings, nextRing: 0, lastRing: -99, caps: built.caps,
-           mouth: built.mouth, axis: built.axis, radius: built.radius * built.scale, home: group.position.clone(),
-           phase: Math.random() * 6, lip: new Float32Array(POINTS), level: 0, breath: 0,
-           worldMouth: vec(0, 0, 0), worldAxis: vec(0, 0, 1), flash: 0 };
-});
-
-// Dust hanging in the light: pushed along by each note, drawn toward the bells on each breath.
-const DUST = calm ? 0 : 520;
-const dustPositions = new Float32Array(DUST * 3), dustVelocities = new Float32Array(DUST * 3);
-const BOUNDS = [[-5.5, 5.5], [0.15, 4.2], [-4, 4]];
-for (let i = 0; i < DUST * 3; i++) {
-  const [low, high] = BOUNDS[i % 3];
-  dustPositions[i] = low + Math.random() * (high - low);
-}
-const dustGeometry = new THREE.BufferGeometry();
-dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
-const dustMaterial = new THREE.PointsMaterial({
-  color: three(...C.dim), size: 0.02, transparent: true, opacity: 0.45, depthWrite: false,
-  blending: THREE.AdditiveBlending,
-});
-const dust = new THREE.Points(dustGeometry, dustMaterial);
-dust.frustumCulled = false;
-scene.add(dust);
-
-// --- camera -----------------------------------------------------------------------
-let width = 0, height = 0, distance = 7, yaw = 0, tilt = 0.16, dragging = null;
+let W = 0, H = 0;
 function resize() {
-  width = stageCanvas.clientWidth; height = stageCanvas.clientHeight;
-  renderer.setSize(width, height, false);
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-  // Far enough back that the widest horns stay in frame on a narrow screen.
-  const widest = Math.max(1.6, ...horns.map(horn => Math.abs(horn.home.x) + 1.4));
-  distance = Math.max(6.6, widest / (Math.tan(camera.fov * Math.PI / 360) * camera.aspect) + 1);
-  scene.fog.near = distance + 1; scene.fog.far = distance + 16;
   const ratio = Math.min(devicePixelRatio || 1, 2);
-  ribbonCanvas.width = width * ratio; ribbonCanvas.height = height * ratio;
-  ribbon.setTransform(ratio, 0, 0, ratio, 0, 0);
+  W = canvas.clientWidth; H = canvas.clientHeight;
+  canvas.width = Math.round(W * ratio); canvas.height = Math.round(H * ratio);
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 addEventListener('resize', resize);
 resize();
-stageCanvas.addEventListener('pointerdown', event => {
-  dragging = { x: event.clientX, y: event.clientY, yaw, tilt };
-  stageCanvas.setPointerCapture(event.pointerId);
-});
-stageCanvas.addEventListener('pointermove', event => {
-  if (!dragging) return;
-  yaw = Math.max(-1.2, Math.min(1.2, dragging.yaw - (event.clientX - dragging.x) * 0.005));
-  tilt = Math.max(0.02, Math.min(0.9, dragging.tilt + (event.clientY - dragging.y) * 0.004));
-});
-const release = () => { dragging = null; };
-stageCanvas.addEventListener('pointerup', release);
-stageCanvas.addEventListener('pointercancel', release);
 
-// --- per-frame updates --------------------------------------------------------------
-const scratch = vec(0, 0, 0), FORWARD = vec(0, 0, 1);
+// --- Score: the notes on two staves; each note's tail traces its live pitch and loudness ---
+const INK = ['#e4572e', '#29335c', '#2a9d8f', '#c8963e', '#6a4c93'];
+const PAPER = '#f8f2e4', STAFF = '#4a4150', UNPLAYED = '#bfb5a7';
+const LETTER = [0, 1, 1, 2, 2, 3, 4, 4, 5, 5, 6, 6], FLAT = [0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0];
+const staffStep = midi => (Math.floor(midi / 12) - 1) * 7 + LETTER[midi % 12];
+const TREBLE_BOTTOM_STEP = staffStep(64), BASS_BOTTOM_STEP = staffStep(43);  // E4 and G2 sit on the bottom lines
 
-function emitRing(horn, born) {
-  const level = waveShape(horn.voice, born, horn.lip);
-  if (level < 0.02) return;
-  const ring = horn.rings[horn.nextRing];
-  horn.nextRing = (horn.nextRing + 1) % RINGS;
-  const positions = ring.geometry.attributes.position.array;
-  for (let i = 0; i < POINTS; i++) {
-    const theta = i / POINTS * 2 * Math.PI;
-    positions[i * 3] = Math.cos(theta) * horn.lip[i];
-    positions[i * 3 + 1] = Math.sin(theta) * horn.lip[i];
-    positions[i * 3 + 2] = 0;
-  }
-  ring.geometry.attributes.position.needsUpdate = true;
-  ring.material.color.copy(three(...heat(brightness(horn.voice, born))));
-  ring.userData.born = born;
-  ring.userData.level = level;
-  ring.userData.origin.copy(horn.worldMouth);
-  ring.userData.axis.copy(horn.worldAxis);
-  ring.quaternion.setFromUnitVectors(FORWARD, horn.worldAxis);
-}
+function drawScore(t) {
+  const half = Math.min(H / 58, W / 70, 10), space = 2 * half;  // half a staff space, and a whole one
+  const staves = [{ bottom: Math.round(H * 0.45), low: TREBLE_BOTTOM_STEP }, { bottom: Math.round(H * 0.8), low: BASS_BOTTOM_STEP }];
+  const staffOf = v => staves[VOICES[v].instrument === 'trumpet' ? 0 : 1];
+  const margin = space * 4.6, nowX = margin + (W - margin) * 0.3, perSecond = Math.max((W - margin) / 8, 70);
+  const xAt = seconds => nowX + (seconds - t) * perSecond;
+  const staffLines = (from, to) => {
+    ctx.fillStyle = STAFF;
+    for (const staff of staves) for (let i = 0; i < 5; i++) ctx.fillRect(from, staff.bottom - i * space, to - from, 1);
+  };
 
-function updateHorn(horn, t, dt, playing) {
-  const voice = horn.voice;
-  horn.level = at(voice.level, t);
-  horn.breath = at(voice.breath, t);
-  const colour = three(...heat(brightness(voice, t)));
-
-  // The horn lifts a little as it plays, and settles when it rests.
-  horn.group.position.y = horn.home.y + 0.035 * Math.sin(t * 0.6 + horn.phase) + 0.05 * horn.level - 0.03 * horn.breath;
-  horn.group.updateMatrixWorld();
-  horn.worldMouth.copy(horn.mouth).applyMatrix4(horn.group.matrixWorld);
-  horn.worldAxis.copy(horn.axis).transformDirection(horn.group.matrixWorld);
-
-  horn.flash *= Math.exp(-dt / 0.12);
-  horn.metal.emissive.copy(colour).multiplyScalar(0.02 + 0.22 * horn.level + 0.2 * horn.flash);
-  horn.light.color.copy(colour);
-  horn.light.intensity = 2.6 * horn.level + 1.5 * horn.flash;
-  horn.light.position.copy(horn.worldMouth).addScaledVector(horn.worldAxis, 0.25);
-
-  const pressed = fingering(voice, noteAt(voice, t));
-  horn.caps.forEach((cap, i) => {
-    const wanted = pressed >> i & 1;
-    cap.userData.pressed += (wanted - cap.userData.pressed) * Math.min(1, dt / 0.04);
-    cap.position.copy(cap.userData.rest).addScaledVector(cap.userData.axis, -cap.userData.travel * cap.userData.pressed);
+  ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+  staffLines(0, W);
+  ctx.font = `${Math.round(space * 0.7)}px Georgia, serif`;
+  DATA.bars.forEach((seconds, bar) => {
+    const x = Math.round(xAt(seconds));
+    if (x < margin || x > W) return;
+    ctx.fillStyle = STAFF;
+    for (const staff of staves) ctx.fillRect(x, staff.bottom - 4 * space, 1, 4 * space + 1);
+    ctx.fillStyle = '#8b8194';
+    ctx.fillText(String(bar + 1), x + 4, staves[0].bottom - 4 * space - space * 3.2);
   });
 
-  if (playing && t - horn.lastRing > (calm ? 0.16 : RING_EVERY)) {
-    emitRing(horn, t);
-    horn.lastRing = t;
-  }
-  for (const ring of horn.rings) {
-    const age = t - ring.userData.born;
-    if (age < 0 || age > RING_LIFE) { ring.visible = false; continue; }
-    const life = 1 - age / RING_LIFE;
-    ring.visible = true;
-    ring.position.copy(ring.userData.origin).addScaledVector(ring.userData.axis, 0.05 + 1.1 * age);
-    ring.scale.setScalar(horn.radius * (1 + 1.5 * age));
-    ring.material.opacity = 0.6 * Math.sqrt(ring.userData.level) * life * life;
-  }
-}
-
-function resetRings(t) {
-  for (const horn of horns) {
-    horn.rings.forEach(ring => { ring.userData.born = -99; ring.visible = false; });
-    horn.lastRing = -99;
-  }
-  if (still === null) return;
-  // A frozen frame shows the rings that would already be in the air.
-  for (const horn of horns) {
-    horn.group.updateMatrixWorld();
-    horn.worldMouth.copy(horn.mouth).applyMatrix4(horn.group.matrixWorld);
-    horn.worldAxis.copy(horn.axis).transformDirection(horn.group.matrixWorld);
-    for (let age = RING_LIFE - RING_EVERY; age >= 0; age -= RING_EVERY) emitRing(horn, t - age);
-    horn.lastRing = t;
-  }
-}
-
-function updateDust(dt, playing) {
-  const breathing = Math.max(...horns.map(horn => horn.breath));
-  dustMaterial.color.copy(three(...mix(C.dim, C.breath, Math.min(1, breathing * 1.5))));
-  for (let i = 0; i < DUST; i++) {
-    const o = i * 3;
-    let ax = 0, ay = 0.02, az = 0;
-    if (playing) {
-      for (const horn of horns) {
-        scratch.set(dustPositions[o], dustPositions[o + 1], dustPositions[o + 2]).sub(horn.worldMouth);
-        const d2 = scratch.lengthSq() + 0.15;
-        const ahead = Math.max(0, scratch.dot(horn.worldAxis)) / Math.sqrt(d2);
-        // Blown along the bell's axis by the note; pulled back toward the bell by the breath.
-        const blow = horn.level * 3.2 * ahead / d2, pull = horn.breath * 1.6 / d2;
-        ax += horn.worldAxis.x * blow - scratch.x * pull;
-        ay += horn.worldAxis.y * blow - scratch.y * pull;
-        az += horn.worldAxis.z * blow - scratch.z * pull;
+  for (let v = VOICES.length - 1; v >= 0; v--) {
+    const staff = staffOf(v), voice = VOICES[v];
+    ctx.globalAlpha = muted[v] ? 0.2 : 1;
+    for (const [start, end, pitch] of voice.notes) {
+      const x0 = xAt(start), x1 = xAt(end);
+      if (x1 < 0 || x0 > W + space) continue;
+      const steps = staffStep(pitch) - staff.low, y = staff.bottom - steps * half;
+      ctx.fillStyle = STAFF;
+      for (let line = -2; line >= steps; line -= 2) ctx.fillRect(x0 - space * 0.95, Math.round(staff.bottom - line * half), space * 1.9, 1);
+      for (let line = 10; line <= steps; line += 2) ctx.fillRect(x0 - space * 0.95, Math.round(staff.bottom - line * half), space * 1.9, 1);
+      // The tail: grey for what is still to come, ink for what has sounded.
+      ctx.lineCap = 'round';
+      for (const [from, to, color] of [[Math.max(start, t), end, UNPLAYED], [start, Math.min(end, t), INK[v]]]) {
+        ctx.strokeStyle = color;
+        let lastX = null, lastY = null;
+        for (let s = Math.max(from, t - nowX / perSecond); s <= Math.min(to, t + (W - nowX) / perSecond); s += 1 / 45) {
+          // Pitch away from the written note, eased in and out so the glide between notes doesn't draw a hook.
+          const settled = clamp01((s - start) / 0.09) * clamp01((end - s) / 0.06);
+          const away = Math.min(Math.max(at(voice.pitch, s) - pitch, -1.3), 1.3) * settled;
+          const x = xAt(s), yy = y - away * space * 0.6, loud = loudness(v, s);
+          if (lastX !== null && loud > 0.02) {
+            ctx.lineWidth = space * (0.07 + 0.3 * loud);
+            ctx.beginPath(); ctx.moveTo(lastX, lastY); ctx.lineTo(x, yy); ctx.stroke();
+          }
+          lastX = x; lastY = yy;
+        }
+      }
+      const sounding = t >= start && t < end;
+      ctx.fillStyle = t >= start ? INK[v] : UNPLAYED;
+      if (sounding) {  // a glow where the note is being played right now
+        const settled = clamp01((t - start) / 0.09) * clamp01((end - t) / 0.06);
+        const away = Math.min(Math.max(at(voice.pitch, t) - pitch, -1.3), 1.3) * settled;
+        ctx.save(); ctx.globalAlpha *= 0.25;
+        ctx.beginPath(); ctx.arc(nowX, y - away * space * 0.6, space * (0.5 + 0.8 * loudness(v, t)), 0, TAU); ctx.fill();
+        ctx.restore();
+      }
+      ctx.save(); ctx.translate(x0, y); ctx.rotate(-0.35);
+      ctx.beginPath(); ctx.ellipse(0, 0, space * 0.64, space * 0.45, 0, 0, TAU); ctx.fill();
+      ctx.restore();
+      if (FLAT[pitch % 12]) {
+        ctx.font = `${Math.round(space * 1.5)}px Georgia, serif`;
+        ctx.fillText('♭', x0 - space * 1.75, y + space * 0.42);
       }
     }
-    const drag = Math.exp(-1.1 * dt);
-    dustVelocities[o] = (dustVelocities[o] + ax * dt) * drag;
-    dustVelocities[o + 1] = (dustVelocities[o + 1] + ay * dt) * drag;
-    dustVelocities[o + 2] = (dustVelocities[o + 2] + az * dt) * drag;
-    for (let axis = 0; axis < 3; axis++) {
-      let p = dustPositions[o + axis] + dustVelocities[o + axis] * dt;
-      const [low, high] = BOUNDS[axis];
-      if (p < low) p += high - low; else if (p > high) p -= high - low;
-      dustPositions[o + axis] = p;
+  }
+  ctx.globalAlpha = 1;
+
+  // The left margin stays put: notes slide under it and the staves start from it.
+  const fade = ctx.createLinearGradient(margin - space, 0, margin + space, 0);
+  fade.addColorStop(0, PAPER); fade.addColorStop(1, 'rgba(248, 242, 228, 0)');
+  ctx.fillStyle = fade; ctx.fillRect(0, 0, margin + space, H);
+  staffLines(space * 0.7, margin + space);
+  ctx.fillStyle = STAFF;
+  for (const staff of staves) ctx.fillRect(Math.round(space * 0.7), staff.bottom - 4 * space, 2, 4 * space + 1);
+  ctx.fillStyle = STAFF;
+  ctx.font = `${space * 6.6}px "Apple Symbols", "Noto Music", "Segoe UI Symbol", serif`;
+  ctx.fillText('\u{1D11E}', space * 1.1, staves[0].bottom + space * 0.9);
+  ctx.font = `${space * 5.6}px "Apple Symbols", "Noto Music", "Segoe UI Symbol", serif`;
+  ctx.fillText('\u{1D122}', space * 1.1, staves[1].bottom - space * 0.4);
+  ctx.font = `${Math.round(space * 0.72)}px Georgia, serif`;
+  const legend = (indices, y) => {
+    let x = space * 0.7;
+    for (const v of indices) {
+      ctx.globalAlpha = muted[v] ? 0.3 : 1;
+      ctx.fillStyle = INK[v];
+      ctx.beginPath(); ctx.arc(x + space * 0.25, y - space * 0.25, space * 0.25, 0, TAU); ctx.fill();
+      ctx.fillText(NAMES[v], x + space * 0.7, y);
+      x += ctx.measureText(NAMES[v]).width + space * 1.6;
+    }
+    ctx.globalAlpha = 1;
+  };
+  const trumpets = VOICES.map((voice, v) => v).filter(v => VOICES[v].instrument === 'trumpet');
+  legend(trumpets, space * 1.5);
+  legend(VOICES.map((voice, v) => v).filter(v => !trumpets.includes(v)), staves[1].bottom - 4 * space - space * 2.6);
+
+  ctx.fillStyle = 'rgba(228, 87, 46, 0.55)';
+  ctx.fillRect(Math.round(nowX) - 1, space * 2.4, 2, H - space * 3.4);
+}
+
+// --- Bells: the section seen from the audience, each bell sending out its sound wave ---
+// x, y and radius of each bell on a 700 x 420 stage, by instrument and seat.
+const BELL_SEATS = {
+  trumpet: [{ x: -90, y: -84, r: 36 }, { x: 90, y: -84, r: 36 }],
+  horn: [{ x: -224, y: 18, r: 52 }, { x: 224, y: 18, r: 52 }],
+  tuba: [{ x: 0, y: 30, r: 78 }],
+};
+const seatCount = {};
+const BELLS = VOICES.map(voice => {
+  seatCount[voice.instrument] = (seatCount[voice.instrument] || 0) + 1;
+  return BELL_SEATS[voice.instrument][seatCount[voice.instrument] - 1];
+});
+const RING = ['#fff3d0', '#ffd9a8', '#bdf0e2', '#ffe07a', '#ffc2c7'];
+const BACK_TO_FRONT = VOICES.map((voice, v) => v).sort((a, b) => BELLS[b].r - BELLS[a].r);
+const RING_EVERY = 0.14, RING_LIFE = 2.4;  // seconds
+
+function drawBells(t) {
+  const unit = Math.min(W / 700, H / 420);
+  const place = v => ({ x: W / 2 + BELLS[v].x * unit, y: H / 2 + BELLS[v].y * unit, r: BELLS[v].r * unit });
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, '#0d6f73'); sky.addColorStop(1, '#07434f');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+
+  ctx.lineJoin = 'round';
+  for (const v of BACK_TO_FRONT) {
+    if (muted[v]) continue;
+    const bell = place(v);
+    for (let k = Math.ceil((t - RING_LIFE) / RING_EVERY); k * RING_EVERY <= t; k++) {
+      const born = k * RING_EVERY, age = t - born, loud = loudness(v, born);
+      if (loud < 0.03) continue;
+      // Louder playing has stronger high harmonics, so the ring's outline gets more jagged.
+      const radius = bell.r * (1.02 + age * 1.25), brightness = 0.2 + 0.62 * loud, lobes = 2 + Math.round(at(VOICES[v].pitch, born)) % 3;
+      ctx.strokeStyle = RING[v];
+      ctx.globalAlpha = Math.min(1, loud * 1.5) * (1 - age / RING_LIFE) ** 1.6;
+      ctx.lineWidth = (1.2 + 1.6 * loud) * unit;
+      ctx.beginPath();
+      for (let i = 0; i <= 120; i++) {
+        const angle = i / 120 * TAU;
+        let wave = 0, gain = 1;
+        for (let harmonic = 1; harmonic <= 7; harmonic++) {
+          wave += gain * Math.sin(harmonic * lobes * angle + harmonic * 1.3 + born * 2);
+          gain *= brightness;
+        }
+        const r = radius + wave * bell.r * 0.07 * loud * (1 + age);
+        if (i) ctx.lineTo(bell.x + r * Math.cos(angle), bell.y + r * Math.sin(angle));
+        else ctx.moveTo(bell.x + r * Math.cos(angle), bell.y + r * Math.sin(angle));
+      }
+      ctx.closePath(); ctx.stroke();
     }
   }
-  dustGeometry.attributes.position.needsUpdate = true;
+  ctx.globalAlpha = 1;
+
+  ctx.textAlign = 'center';
+  for (const v of BACK_TO_FRONT) {
+    const bell = place(v), loud = muted[v] ? 0 : loudness(v, t), r = bell.r * (1 + 0.035 * loud);
+    ctx.globalAlpha = muted[v] ? 0.35 : 1;
+    ctx.fillStyle = 'rgba(0, 20, 30, 0.35)';
+    ctx.beginPath(); ctx.arc(bell.x + 5 * unit, bell.y + 9 * unit, r, 0, TAU); ctx.fill();
+    const metal = ctx.createConicGradient(-0.9, bell.x, bell.y);
+    for (const [stop, color] of [[0, '#fff4c2'], [0.12, '#f0bd45'], [0.3, '#a8700f'], [0.46, '#f6d16a'], [0.58, '#fff0b0'],
+      [0.72, '#c98f22'], [0.88, '#8a5a0c'], [1, '#fff4c2']]) metal.addColorStop(stop, color);
+    ctx.fillStyle = metal;
+    ctx.beginPath(); ctx.arc(bell.x, bell.y, r, 0, TAU); ctx.fill();
+    const throat = ctx.createRadialGradient(bell.x, bell.y, r * 0.1, bell.x, bell.y, r * 0.93);
+    throat.addColorStop(0, '#120a02'); throat.addColorStop(0.28, '#3b2406');
+    throat.addColorStop(0.7, 'rgba(160, 105, 20, 0.55)'); throat.addColorStop(1, 'rgba(255, 225, 140, 0)');
+    ctx.fillStyle = throat;
+    ctx.beginPath(); ctx.arc(bell.x, bell.y, r * 0.93, 0, TAU); ctx.fill();
+    ctx.strokeStyle = `rgba(255, 247, 214, ${0.5 + 0.5 * loud})`;
+    ctx.lineWidth = 2.5 * unit;
+    ctx.beginPath(); ctx.arc(bell.x, bell.y, r - 1.2 * unit, 0, TAU); ctx.stroke();
+    const note = loud > 0.03 && noteAt(v, t);
+    ctx.fillStyle = 'rgba(255, 243, 208, 0.9)';
+    ctx.font = `600 ${Math.max(10, 11 * unit)}px ui-monospace, Menlo, monospace`;
+    ctx.fillText(NAMES[v].toUpperCase() + (note ? `  ${pitchName(note[2])}` : ''), bell.x, bell.y + bell.r + 20 * unit);
+  }
+  ctx.globalAlpha = 1;
+  ctx.textAlign = 'left';
 }
 
-function drawRibbon(voice, t, weight) {
-  // The melody as a line along the floor: what was just played to the left of centre, what is coming to the right.
-  const top = height * 0.7, bottom = height * 0.88, cx = width / 2, pxPerSecond = width / 7;
-  const yOf = pitch => bottom - (pitch - LOW) / (HIGH - LOW) * (bottom - top);
-  const step = 1 / 60;
-  ribbon.lineCap = 'round';
-  for (let tau = Math.max(0, t - 3.5); tau < Math.min(DATA.duration, t + 3.5); tau += step) {
-    const x0 = cx + (tau - t) * pxPerSecond, x1 = x0 + step * pxPerSecond;
-    const breath = at(voice.breath, tau);
-    if (breath > 0.05 && weight === 1) {
-      ribbon.fillStyle = rgba(C.breath, 0.5 * breath * (1 - Math.abs(tau - t) / 3.5));
-      ribbon.fillRect(x0, bottom + 6, 2, 2);
-    }
-    const level = at(voice.level, tau);
-    if (level < 0.02) continue;
-    const played = tau <= t;
-    const fade = 1 - Math.abs(tau - t) / 3.5;
-    ribbon.strokeStyle = played ? rgba(heat(brightness(voice, tau)), 0.9 * fade * weight) : rgba(C.dim, 0.45 * fade * weight);
-    ribbon.lineWidth = played ? (1 + 7 * level) * weight : 1.5;
-    ribbon.beginPath();
-    ribbon.moveTo(x0, yOf(at(voice.pitch, tau)));
-    ribbon.lineTo(x1, yOf(at(voice.pitch, tau + step)));
-    ribbon.stroke();
-  }
-  const level = at(voice.level, t);
-  if (level > 0.02) {
-    ribbon.fillStyle = rgba(C.hot, 0.95 * weight);
-    ribbon.beginPath(); ribbon.arc(cx, yOf(at(voice.pitch, t)), (3 + 4 * level) * weight, 0, 2 * Math.PI); ribbon.fill();
-  }
+// --- choosing the view -------------------------------------------------------------
+const VIEWS = { score: drawScore, bells: drawBells };
+let view = VIEWS[query.get('view')] ? query.get('view') : 'bells';
+function showView(name) {
+  view = name;
+  for (const other of Object.keys(VIEWS)) document.getElementById(`view-${other}`).setAttribute('aria-pressed', String(other === name));
 }
-
-let lastTime = -99, lastFrame = performance.now(), seeking = false;
-function frame(now) {
-  const dt = Math.min(0.05, (now - lastFrame) / 1000);
-  lastFrame = now;
-  const t = still === null ? audio.currentTime : still;
-  const playing = still !== null || !audio.paused;
-  const jumped = Math.abs(t - lastTime) > 0.3;
-  if (jumped) resetRings(t);
-
-  for (const horn of horns) {
-    if (playing && !jumped && horn.voice.notes.some(n => !n[3].includes('s') && n[0] > lastTime && n[0] <= t)) horn.flash = 1;
-    updateHorn(horn, t, dt, playing);
-  }
-  lastTime = t;
-  if (DUST) updateDust(dt, playing);
-
-  const sway = calm ? 0 : 0.12 * Math.sin(now / 9000);
-  const angle = yaw + sway;
-  camera.position.set(lookTarget.x + distance * Math.sin(angle) * Math.cos(tilt),
-                      lookTarget.y + distance * Math.sin(tilt),
-                      lookTarget.z + distance * Math.cos(angle) * Math.cos(tilt));
-  camera.lookAt(lookTarget);
-  renderer.render(scene, camera);
-
-  // The trumpets' lines read on top; the low brass runs underneath, fainter.
-  ribbon.clearRect(0, 0, width, height);
-  for (let i = VOICES.length - 1; i >= 0; i--) {
-    const voice = VOICES[i];
-    drawRibbon(voice, t, voice.instrument !== 'trumpet' ? 0.4 : i === 0 ? 1 : 0.65);
-  }
-
-  // Readout and transport.
-  const trumpets = VOICES.filter(voice => voice.instrument === 'trumpet').map(voice => noteAt(voice, t));
-  const names = trumpets.filter(Boolean).map(n => NOTE_NAMES[n[2] % 12] + (Math.floor(n[2] / 12) - 1));
-  const leading = trumpets.find(Boolean);
-  if (leading) {
-    noteLabel.textContent = names.join(' · ');
-    const gesture = GESTURES.find(g => leading[3].includes(g[0]));
-    gestureLabel.textContent = gesture ? gesture[1] : 'tongued';
-  } else if (Math.max(...horns.map(horn => horn.breath)) > 0.05) {
-    noteLabel.textContent = '';
-    gestureLabel.textContent = 'breath';
-  } else if (playing || t > 0) {
-    noteLabel.textContent = '';
-    gestureLabel.textContent = '';
-  }
-  if (!seeking) seek.value = Math.round(t / DATA.duration * 1000);
-  clock.textContent = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-  requestAnimationFrame(frame);
-}
+for (const name of Object.keys(VIEWS)) document.getElementById(`view-${name}`).addEventListener('click', () => showView(name));
+showView(view);
 
 // --- transport -------------------------------------------------------------------
+const stamp = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+let seeking = false;
+function frame() {
+  const t = still === null ? audio.currentTime : still;
+  if (canvas.clientWidth !== W || canvas.clientHeight !== H) resize();
+  VIEWS[view](t);
+  if (!seeking) seek.value = Math.round(t / DATA.duration * 1000);
+  clock.textContent = stamp(t);
+  requestAnimationFrame(frame);
+}
 function toggle() {
-  if (audio.paused) audio.play().catch(() => { gestureLabel.textContent = 'Could not start audio'; });
+  if (audio.paused) audio.play().catch(() => { playButton.textContent = 'No audio'; });
   else audio.pause();
 }
 playButton.addEventListener('click', toggle);
@@ -667,7 +396,6 @@ const loopToggle = document.getElementById('loop-toggle');
 const loopRegion = document.getElementById('loop-region');
 const loopRange = [19, 29];  // seconds
 let looping = false;
-const stamp = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 function applyLoop() {
   audio.setLoop(looping ? loopRange : null);
   if (looping && (audio.currentTime < loopRange[0] || audio.currentTime >= loopRange[1])) audio.currentTime = loopRange[0];
@@ -703,29 +431,28 @@ mixToggle.addEventListener('click', () => {
   mixToggle.setAttribute('aria-expanded', String(!mixPanel.hidden));
 });
 
-const instrumentCount = {};
-audio.voices.forEach((instrument, index) => {
-  instrumentCount[instrument] = (instrumentCount[instrument] || 0) + 1;
-  const numbered = audio.voices.filter(other => other === instrument).length > 1;
+NAMES.forEach((name, index) => {
   const chip = document.createElement('button');
   chip.type = 'button';
-  chip.textContent = numbered ? `${instrument} ${instrumentCount[instrument]}` : instrument;
+  chip.textContent = name;
   chip.setAttribute('aria-pressed', 'true');
   chip.addEventListener('click', () => {
-    const playing = chip.getAttribute('aria-pressed') !== 'true';
-    chip.setAttribute('aria-pressed', String(playing));
-    audio.setMute(index, !playing);
+    muted[index] = !muted[index];
+    chip.setAttribute('aria-pressed', String(!muted[index]));
+    audio.setMute(index, muted[index]);
   });
   document.getElementById('chips').append(chip);
 });
 
-// name, label, min, max, step, value the Python render uses
+// The vibrato dial reads in the score's own units: the trumpets' vibrato setting.
+const scoreVibrato = BALLAD.parts.find(part => part.instrument === 'trumpet').vibrato ?? 1;
+// name, label, min, max, step, the score's value, and how a dial value becomes the synth's
 const TONE_DIALS = [
   ['brightness', 'Brightness', 0.5, 1.6, 0.01, 1],
   ['dynamics', 'Louder = brighter', 0, 2, 0.01, 1],
   ['rolloff', 'Top-end roll-off', 2, 6, 0.05, 3.4],
   ['bell', 'Bell cutoff, Hz', 300, 1800, 10, 950],
-  ['vibrato', 'Vibrato depth', 0, 2, 0.01, 1],
+  ['vibrato', 'Vibrato depth', 0, 2, 0.01, scoreVibrato, value => value / scoreVibrato],
   ['drift', 'Pitch drift', 0, 4, 0.05, 1],
   ['shimmer', 'Harmonic shimmer', 0, 0.3, 0.005, 0.07],
   ['hiss', 'Breath noise', 0, 0.05, 0.001, BALLAD.hiss],
@@ -736,17 +463,20 @@ const SPACE_DIALS = [
 ];
 const dials = [];
 function addDials(specs, container) {
-  for (const [name, label, min, max, step, initial] of specs) {
+  for (const [name, label, min, max, step, initial, toSynth = value => value] of specs) {
     const row = document.createElement('label');
     row.className = 'dial';
     const input = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: initial });
     const readout = document.createElement('output');
-    const show = () => { readout.textContent = String(Number(input.value)); };
-    input.addEventListener('input', () => { show(); audio.setParam(name, Number(input.value)); });
-    show();
+    const apply = () => {
+      readout.textContent = String(Number(input.value));
+      audio.setParam(name, toSynth(Number(input.value)));
+    };
+    input.addEventListener('input', apply);
+    readout.textContent = String(initial);
     row.append(label, input, readout);
     container.append(row);
-    dials.push({ name, input, initial, show });
+    dials.push({ name, input, initial, apply });
   }
 }
 addDials(TONE_DIALS, document.getElementById('tone-dials'));
@@ -755,8 +485,7 @@ addDials(SPACE_DIALS, document.getElementById('space-dials'));
 document.getElementById('reset').addEventListener('click', () => {
   for (const dial of dials) {
     dial.input.value = dial.initial;
-    dial.show();
-    audio.setParam(dial.name, dial.initial);
+    dial.apply();
   }
 });
 document.getElementById('copy').addEventListener('click', () => {

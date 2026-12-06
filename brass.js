@@ -37,13 +37,17 @@ const clamp01 = x => Math.min(Math.max(x, 0), 1);
 
 const BREATH_GAP = 0.25;  // the player breathes in any gap at least this long
 
-function flatten(bars, score, random) {
+// Seconds at a position in beats; the tempo eases off past the ritardando point.
+function makeClock(score) {
   const beat = 60 / score.bpm;
-  // Seconds at a position in beats; the tempo eases off past the ritardando point.
-  const clock = beats => {
+  return beats => {
     const late = Math.max(0, beats - score.ritard_from);
     return 0.3 + beat * (beats + 0.02 * late * late);
   };
+}
+
+function flatten(bars, score, random) {
+  const clock = makeClock(score);
   const notes = [];
   bars.forEach((bar, barIndex) => {
     for (const [beatInBar, name, length, velocity, flags] of bar) {
@@ -215,9 +219,12 @@ function performScore(score) {
   const flat = score.parts.map(part => flatten(part.notes, score, random));
   const duration = Math.max(...flat.map(({ notes }) => notes[notes.length - 1].end)) + 3.5;
   const total = Math.floor(duration * CONTROL_RATE);
+  const clock = makeClock(score);
+  const barCount = Math.max(...score.parts.map(part => part.notes.length));
   return {
     duration,
     hiss: score.hiss,
+    bars: Array.from({ length: barCount + 1 }, (_, bar) => clock(4 * bar)),  // when each bar line falls
     voices: score.parts.map((part, i) => ({
       instrument: part.instrument,
       tone: part.tone, air: part.air, brightness: part.brightness, bell: part.bell,
@@ -697,6 +704,7 @@ async function createPlayer(score, { offline = false } = {}) {
   const visual = {
     rate: VISUAL_RATE,
     duration: performance.duration,
+    bars: performance.bars,
     voices: performance.voices.map(voice => {
       const c = voice.curves, n = c.pitch.length;
       return {

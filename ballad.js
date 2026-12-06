@@ -98,8 +98,10 @@ const BALLAD = {
   //   level_smoothing  its own attack speed, in place of the score's
   //   hall             how much of it is sent to the hall reverb
   parts: [
-    { instrument: 'trumpet', notes: LEAD, position: [2.6, 2.6, 1.5], tone: 1.1, air: 1.0, brightness: 1.0, bell: 950 },
-    { instrument: 'trumpet', notes: SECOND, position: [2.6, 4.0, 1.5], tone: 1.3, air: 0.7, brightness: 0.88, bell: 950 },
+    { instrument: 'trumpet', notes: LEAD, position: [2.6, 2.6, 1.5], tone: 1.1, air: 1.0, brightness: 1.0, bell: 950,
+      vibrato: 0.5 },
+    { instrument: 'trumpet', notes: SECOND, position: [2.6, 4.0, 1.5], tone: 1.3, air: 0.7, brightness: 0.88, bell: 950,
+      vibrato: 0.5 },
     { instrument: 'horn', notes: HORN_HIGH, position: [1.6, 1.7, 1.4], tone: 0.82, air: 0.12, brightness: 0.55, bell: 450,
       vibrato: 0.4, level_smoothing: 0.05 },
     { instrument: 'horn', notes: HORN_LOW, position: [1.6, 4.9, 1.4], tone: 1.14, air: 0.12, brightness: 0.55, bell: 450,
