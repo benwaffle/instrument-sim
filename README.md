@@ -15,7 +15,7 @@ Press **Play**. **Original** and **Suspensions** switch between two versions of 
 - switch each instrument on or off
 - loop a section (`[` and `]` set the loop's start and end at the playhead, `l` toggles it)
 - move the tone sliders (brassiness, vibrato and breath, for all five horns) and the room, hall and bass levels while it plays
-- choose the mute the trumpets use in their muted passages: harmon, cup or none
+- choose the mute the trumpets use in their muted passages: plunger (which opens into a wah on held notes), harmon, cup or none
 - in the Waves view, turn the melody lines on or off, change the angle the waves' history recedes at, and move the horns closer together
 - copy the current slider values as JSON
 

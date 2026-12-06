@@ -122,6 +122,7 @@ function perform(part, notes, breaths, score, total, random) {
   const onset = curve();    // brightness bloom that peaks just after a tongued attack
   const breathy = curve();  // 1 where the tone is deliberately airy
   const clicks = curve();   // valve noise
+  const hand = curve();     // how far a plunger is off the bell: 0 covering it, 1 clear of it
   const slurScale = score.slur_width / 0.016;
   // A tongued note sets its pitch during the silence before it, so only slurs glide.
   const pitchLead = 5 * score.slur_time;
@@ -146,6 +147,8 @@ function perform(part, notes, breaths, score, total, random) {
       // The sag is over by the middle of the note, which then holds.
       if (has('b')) bend[j] -= 0.9 * Math.sin(Math.PI * clamp01((progress - 0.06) / 0.4)) ** 2;
       if (has('h')) breathy[j] = 1;
+      // A held note starts covered and opens into a wah; short notes stay mostly covered.
+      hand[j] = duration > 0.8 ? clamp01(span / Math.min(0.45 * duration, 0.7)) ** 2 : 0.15;
       if (duration > 0.42) {
         const depth = (has('v') ? score.vibrato_depth : 0.15) * (part.vibrato ?? 1);
         const bloom = Math.max(0.4, score.vibrato_bloom * duration);
@@ -182,6 +185,7 @@ function perform(part, notes, breaths, score, total, random) {
     level[i] = Math.max(level[i] * (1 - score.slur_dip * slur[i]) * (1 + 0.3 * tongue[i]) * (1 + 0.04 * breath[i]), 0);
   }
   const airy = smooth(breathy, 0.08);
+  const plunger = smooth(hand, 0.03);
 
   const rateWander = slowNoise(0.7), fastJitter = slowNoise(9), slowJitter = slowNoise(2);
   const pitch = smooth(pitchTarget, score.slur_time), depth = smooth(vibratoDepth, 0.02);
@@ -216,7 +220,7 @@ function perform(part, notes, breaths, score, total, random) {
       inhaleMouth[j] = strength * rise;
     }
   }
-  return { pitch, wobble, jitter, level, openness, articulation, chiff, inhale, inhaleThroat, inhaleMouth, mute };
+  return { pitch, wobble, jitter, level, openness, articulation, chiff, inhale, inhaleThroat, inhaleMouth, mute, plunger };
 }
 
 // Everything the synth needs to play the score: a set of control curves per voice.
@@ -249,8 +253,16 @@ function cornerAt(voice, i, brightness = 1, dynamics = 1, vibrato = 1) {
 }
 
 // How much of a harmonic at `hz` gets out of a bell with a mute in it, next to the open bell.
-function muteGain(kind, hz) {
+// `open` is how far a plunger is off the bell, 0 to 1; the other mutes ignore it.
+function muteGain(kind, hz, open) {
   const peak = (centre, octaves, gain) => gain * Math.exp(-((Math.log2(hz / centre) / octaves) ** 2));
+  if (kind === 'plunger') {
+    // Covered, the bell lets out a muffled hum with one vowel-like resonance. As the hand comes away the
+    // resonance climbs and the top opens up, which is the wah; clear of the bell it is the open horn.
+    const cutoff = 800 * 8 ** open, vowel = 600 * 3.5 ** open;
+    const covered = (0.75 + 0.25 * open) * (1 + peak(vowel, 0.45, 2.5 * (1 - open))) / (1 + (hz / cutoff) ** 2);
+    return covered + (1 - covered) * open ** 2;
+  }
   if (kind === 'harmon') {
     // The body of the note drops well back but stays, two broad resonances of the mute's cavity add the nasal
     // edge, and the top is let out far more than by the open bell: a buzz across the whole range, not a band of it.
@@ -281,8 +293,8 @@ function makeSynth(performance, sampleRate) {
   //   brass    how brassy every horn is: brightness, bell cutoff and roll-off moved together
   //   vibrato  scales vibrato and pitch drift
   //   breath   scales the air riding on the tone
-  //   mute     which mute the muted passages use: 'harmon', 'cup', or 'open' for none
-  const params = { brass: 1, vibrato: 1, breath: 1, mute: 'harmon' };
+  //   mute     which mute the muted passages use: 'plunger', 'harmon', 'cup', or 'open' for none
+  const params = { brass: 1, vibrato: 1, breath: 1, mute: 'plunger' };
   const SHIMMER = 0.07;  // how far each harmonic's level wanders
   let position = 0;
   let loop = null;  // [first sample, sample after the last]
@@ -364,6 +376,7 @@ function makeSynth(performance, sampleRate) {
     const bell = source.bell * Math.pow(1.75, brass);  // below this the bell radiates poorly, so low harmonics are weak
     const rolloff = performance.rolloff - 0.5 * brass;
     const muted = at(curves.mute, frame) > 0.5 && params.mute !== 'open';
+    const plunger = at(curves.plunger, frame);
     const point = sample / sampleRate * SHIMMER_HZ, p0 = Math.floor(point), blend = point - p0;
     let count = 0;
     if (level > 1e-4) {
@@ -372,7 +385,7 @@ function makeSynth(performance, sampleRate) {
         const fk = k * f, r = fk / bell;
         const drift = wander(voice.index, k, p0) * (1 - blend) + wander(voice.index, k, p0 + 1) * blend;
         gains[k] = r / Math.sqrt(1 + r * r) / (1 + Math.pow(fk / corner, rolloff)) * (1 + SHIMMER * drift)
-          * (muted ? muteGain(params.mute, fk) : 1);
+          * (muted ? muteGain(params.mute, fk, plunger) : 1);
         count = k;
       }
     }
@@ -749,6 +762,7 @@ async function createPlayer(score, { offline = false } = {}) {
         corner: sampled(n, i => cornerAt(voice, i)),
         breath: sampled(n, i => c.inhale[i]),
         mute: sampled(n, i => c.mute[i]),
+        plunger: sampled(n, i => c.plunger[i]),
         notes: voice.notes.map(note => [note.start, note.end, note.pitch, note.flags]),
       };
     }),

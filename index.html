@@ -120,6 +120,7 @@
   <div id="tone-dials"></div>
   <h2>Trumpet mute</h2>
   <div class="chips" role="group" aria-label="Mute used in the muted passages">
+    <button id="mute-plunger" type="button" aria-pressed="false">Plunger</button>
     <button id="mute-harmon" type="button" aria-pressed="false">Harmon</button>
     <button id="mute-cup" type="button" aria-pressed="false">Cup</button>
     <button id="mute-open" type="button" aria-pressed="false">None</button>
@@ -381,7 +382,7 @@ const RIDGE_POINTS = 160, RIDGE_CYCLES = 2, RIDGE_HARMONICS = 32;
 const SINES = Array.from({ length: RIDGE_HARMONICS }, (unused, k) =>
   Float32Array.from({ length: RIDGE_POINTS + 1 }, (alsoUnused, i) => Math.sin((k + 1) * i / RIDGE_POINTS * RIDGE_CYCLES * TAU)));
 
-let mute = 'harmon';  // which mute the muted passages use; 'open' for none
+let mute = 'plunger';  // which mute the muted passages use; 'open' for none
 const mutedAt = (v, seconds) => mute !== 'open' && at(VOICES[v].mute, seconds) > 0.5;
 
 // The level of each harmonic of a voice at one moment, from the same tone curve the synth uses.
@@ -392,7 +393,7 @@ function harmonicsAt(v, seconds) {
   const gains = [];
   for (let k = 1; k <= RIDGE_HARMONICS && k * f0 < 12000; k++) {
     const r = k * f0 / voice.bell;
-    gains.push(amp * r / Math.hypot(1, r) / (1 + (k * f0 / corner) ** DATA.rolloff) * (mutedAt(v, seconds) ? muteGain(mute, k * f0) : 1));
+    gains.push(amp * r / Math.hypot(1, r) / (1 + (k * f0 / corner) ** DATA.rolloff) * (mutedAt(v, seconds) ? muteGain(mute, k * f0, at(voice.plunger, seconds)) : 1));
   }
   return gains;
 }
@@ -690,7 +691,7 @@ addDials(TONE_DIALS, document.getElementById('tone-dials'), setSynthParam);
 addDials(SPACE_DIALS, document.getElementById('space-dials'), setSynthParam);
 addDials(LOOK_DIALS, document.getElementById('look-dials'), (name, value) => { look[name] = value; });
 
-const MUTES = ['harmon', 'cup', 'open'];
+const MUTES = ['plunger', 'harmon', 'cup', 'open'];
 function showMute(kind) {
   mute = kind;
   audio.setParam('mute', kind);
