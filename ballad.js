@@ -132,7 +132,7 @@ const BALLAD = {
     mic_rejection: 0.6,
   },
   master: {
-    hall: 0.3,                                                              // hall reverb level
+    hall: 0.53,                                                             // hall reverb level
     threshold_db: -18, ratio: 2.2, knee_db: 6, attack: 0.025, release: 0.35,  // bus compressor
     gain: 1.29,                                                             // lands the mix near -14 LUFS
     drive: 1.5,                                                             // tape-style saturation
