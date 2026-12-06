@@ -116,7 +116,7 @@
   </div>
   <h2>Instruments</h2>
   <div class="chips" id="chips"></div>
-  <h2>Trumpet tone</h2>
+  <h2>Tone</h2>
   <div id="tone-dials"></div>
   <h2>Space</h2>
   <div id="space-dials"></div>
@@ -383,7 +383,7 @@ function harmonicsAt(v, seconds) {
   const gains = [];
   for (let k = 1; k <= RIDGE_HARMONICS && k * f0 < 12000; k++) {
     const r = k * f0 / voice.bell;
-    gains.push(amp * r / Math.hypot(1, r) / (1 + (k * f0 / corner) ** 3.4));
+    gains.push(amp * r / Math.hypot(1, r) / (1 + (k * f0 / corner) ** DATA.rolloff));
   }
   return gains;
 }
@@ -643,18 +643,11 @@ NAMES.forEach((name, index) => {
   document.getElementById('chips').append(chip);
 });
 
-// The vibrato dial reads in the score's own units: the trumpets' vibrato setting.
-const scoreVibrato = BALLAD.parts.find(part => part.instrument === 'trumpet').vibrato ?? 1;
-// name, label, min, max, step, the score's value, and how a dial value becomes the synth's
+// name, label, min, max, step, starting value. The tone dials act on all five horns; 1 is the score as written.
 const TONE_DIALS = [
-  ['brightness', 'Brightness', 0.5, 1.6, 0.01, 1],
-  ['dynamics', 'Louder = brighter', 0, 2, 0.01, 1],
-  ['rolloff', 'Top-end roll-off', 2, 6, 0.05, 3.4],
-  ['bell', 'Bell cutoff, Hz', 300, 1800, 10, 950],
-  ['vibrato', 'Vibrato depth', 0, 2, 0.01, scoreVibrato, value => value / scoreVibrato],
-  ['drift', 'Pitch drift', 0, 4, 0.05, 1],
-  ['shimmer', 'Harmonic shimmer', 0, 0.3, 0.005, 0.07],
-  ['hiss', 'Breath noise', 0, 0.05, 0.001, BALLAD.hiss],
+  ['brass', 'Brassiness', 0, 2, 0.01, 1],
+  ['vibrato', 'Vibrato', 0, 2, 0.01, 1],
+  ['breath', 'Breath', 0, 3, 0.01, 1],
 ];
 const SPACE_DIALS = [
   ['room', 'Room reflections', 0, 2, 0.01, 1],
@@ -666,14 +659,14 @@ const LOOK_DIALS = [
 ];
 const dials = [];
 function addDials(specs, container, set) {
-  for (const [name, label, min, max, step, initial, toSynth = value => value] of specs) {
+  for (const [name, label, min, max, step, initial] of specs) {
     const row = document.createElement('label');
     row.className = 'dial';
     const input = Object.assign(document.createElement('input'), { type: 'range', min, max, step, value: initial });
     const readout = document.createElement('output');
     const apply = () => {
       readout.textContent = String(Number(input.value));
-      set(name, toSynth(Number(input.value)));
+      set(name, Number(input.value));
     };
     input.addEventListener('input', apply);
     readout.textContent = String(initial);

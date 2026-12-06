@@ -226,6 +226,7 @@ function performScore(score) {
   return {
     duration,
     hiss: score.hiss,
+    rolloff: score.rolloff,
     bars: Array.from({ length: barCount + 1 }, (_, bar) => clock(4 * bar)),  // when each bar line falls
     voices: score.parts.map((part, i) => ({
       instrument: part.instrument,
@@ -256,7 +257,12 @@ function makeSynth(performance, sampleRate) {
   const CONTROL_RATE = 1000;
   const framesPerSample = CONTROL_RATE / sampleRate;
   const totalSamples = Math.floor(performance.duration * sampleRate);
-  const params = { brightness: 1, dynamics: 1, rolloff: 3.4, bell: 950, vibrato: 1, drift: 1, shimmer: 0.07, hiss: performance.hiss };
+  // What the dials set, each 1 for the score as written:
+  //   brass    how brassy every horn is: brightness, bell cutoff and roll-off moved together
+  //   vibrato  scales vibrato and pitch drift
+  //   breath   scales the air riding on the tone
+  const params = { brass: 1, vibrato: 1, breath: 1 };
+  const SHIMMER = 0.07;  // how far each harmonic's level wanders
   let position = 0;
   let loop = null;  // [first sample, sample after the last]
   let fadeIn = 0;   // samples left of the fade back in after a loop jump
@@ -308,7 +314,6 @@ function makeSynth(performance, sampleRate) {
 
   const voices = performance.voices.map((source, index) => ({
     source, index,
-    trumpet: source.instrument === 'trumpet',
     phase: 0,
     primed: false,
     mute: 0, muteTarget: 0,
@@ -323,20 +328,20 @@ function makeSynth(performance, sampleRate) {
   }));
 
   // The voice's state at one instant: frequency, tone and noise amplitudes, and a gain per harmonic.
-  // The sliders act on the trumpets; the low brass keeps the settings it was balanced with.
   function measure(voice, sample, gains) {
-    const source = voice.source, curves = source.curves, tuned = voice.trumpet;
+    const source = voice.source, curves = source.curves;
     const frame = sample * framesPerSample;
-    const wobble = at(curves.wobble, frame) * (tuned ? params.vibrato : 1);
-    const pitch = at(curves.pitch, frame) + wobble + at(curves.jitter, frame) * (tuned ? params.drift : 1);
+    const wobble = at(curves.wobble, frame) * params.vibrato;
+    const pitch = at(curves.pitch, frame) + wobble + at(curves.jitter, frame) * params.vibrato;
     const f = 440 * Math.pow(2, (pitch - 69) / 12);
     const level = at(curves.level, frame);
-    const corner = source.brightness * (tuned ? params.brightness : 1)
-      * (350 + 3000 * (tuned ? params.dynamics : 1) * at(curves.openness, frame))
+    // One step of the brass dial is the distance from a mellow horn to a blaring one: a brighter corner,
+    // a higher bell cutoff and a slower roll-off, each from the horn's own setting.
+    const brass = params.brass - 1;
+    const corner = source.brightness * Math.pow(1.48, brass) * (350 + 3000 * at(curves.openness, frame))
       * (1 + 0.07 * wobble / 0.3) * at(curves.articulation, frame);
-    const bell = tuned ? params.bell : source.bell;  // below this the bell radiates poorly, so low harmonics are weak
-    const rolloff = tuned ? params.rolloff : 3.4;
-    const shimmer = tuned ? params.shimmer : 0.07;
+    const bell = source.bell * Math.pow(1.75, brass);  // below this the bell radiates poorly, so low harmonics are weak
+    const rolloff = performance.rolloff - 0.5 * brass;
     const point = sample / sampleRate * SHIMMER_HZ, p0 = Math.floor(point), blend = point - p0;
     let count = 0;
     if (level > 1e-4) {
@@ -344,14 +349,14 @@ function makeSynth(performance, sampleRate) {
       for (let k = 1; k <= MAX_HARMONICS && k * f < top; k++) {
         const fk = k * f, r = fk / bell;
         const drift = wander(voice.index, k, p0) * (1 - blend) + wander(voice.index, k, p0 + 1) * blend;
-        gains[k] = r / Math.sqrt(1 + r * r) / (1 + Math.pow(fk / corner, rolloff)) * (1 + shimmer * drift);
+        gains[k] = r / Math.sqrt(1 + r * r) / (1 + Math.pow(fk / corner, rolloff)) * (1 + SHIMMER * drift);
         count = k;
       }
     }
     return {
       f, count,
       amp: source.tone * Math.pow(level, 0.6),
-      hiss: source.air * (tuned ? params.hiss : performance.hiss) * level,  // air riding on the note
+      hiss: source.air * performance.hiss * params.breath * level,  // air riding on the note
       chiff: source.air * at(curves.chiff, frame),
       throat: source.air * at(curves.inhaleThroat, frame),
       mouth: source.air * at(curves.inhaleMouth, frame),
@@ -576,7 +581,7 @@ async function createPlayer(score, { offline = false } = {}) {
   // The synth and the compressor: in a worklet where the page allows one, else on the main thread.
   const report = { seconds: 0, time: 0, ended: false };
   let post, synthNode, compressor = null, thread = 'worklet';
-  const synthDataOf = ({ duration, hiss, voices }) => ({ duration, hiss, voices: voices.map(({ notes, ...voice }) => voice) });
+  const synthDataOf = ({ duration, hiss, rolloff, voices }) => ({ duration, hiss, rolloff, voices: voices.map(({ notes, ...voice }) => voice) });
   const synthData = synthDataOf(performance);
   try {
     const url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: 'text/javascript' }));
@@ -709,6 +714,7 @@ async function createPlayer(score, { offline = false } = {}) {
   const visualOf = performance => ({
     rate: VISUAL_RATE,
     duration: performance.duration,
+    rolloff: performance.rolloff,
     bars: performance.bars,
     voices: performance.voices.map(voice => {
       const c = voice.curves, n = c.pitch.length;

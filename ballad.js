@@ -117,15 +117,15 @@ const BALLAD = {
   //   level_smoothing  its own attack speed, in place of the score's
   //   hall             how much of it is sent to the hall reverb
   parts: [
-    { instrument: 'trumpet', notes: LEAD, position: [2.6, 2.6, 1.5], tone: 1.1, air: 1.0, brightness: 1.0, bell: 950,
+    { instrument: 'trumpet', notes: LEAD, position: [2.6, 2.6, 1.5], tone: 1.1, air: 1.0, brightness: 1.48, bell: 1660,
       vibrato: 0.5 },
-    { instrument: 'trumpet', notes: SECOND, position: [2.6, 4.0, 1.5], tone: 1.3, air: 0.7, brightness: 0.88, bell: 950,
+    { instrument: 'trumpet', notes: SECOND, position: [2.6, 4.0, 1.5], tone: 1.3, air: 0.7, brightness: 1.3, bell: 1660,
       vibrato: 0.5 },
-    { instrument: 'horn', notes: HORN_HIGH, position: [1.6, 1.7, 1.4], tone: 0.82, air: 0.12, brightness: 0.55, bell: 450,
+    { instrument: 'horn', notes: HORN_HIGH, position: [1.6, 1.7, 1.4], tone: 0.82, air: 0.12, brightness: 0.81, bell: 790,
       vibrato: 0.4, level_smoothing: 0.05 },
-    { instrument: 'horn', notes: HORN_LOW, position: [1.6, 4.9, 1.4], tone: 1.14, air: 0.12, brightness: 0.55, bell: 450,
+    { instrument: 'horn', notes: HORN_LOW, position: [1.6, 4.9, 1.4], tone: 1.14, air: 0.12, brightness: 0.81, bell: 790,
       vibrato: 0.4, level_smoothing: 0.05 },
-    { instrument: 'tuba', notes: TUBA, position: [1.2, 3.3, 1.2], tone: 0.36, air: 0.36, brightness: 0.5, bell: 220,
+    { instrument: 'tuba', notes: TUBA, position: [1.2, 3.3, 1.2], tone: 0.36, air: 0.36, brightness: 0.74, bell: 385,
       vibrato: 0.2, level_smoothing: 0.05, hall: 0.35 },
   ],
   bpm: 58,
@@ -143,6 +143,7 @@ const BALLAD = {
   inhale_gap: 0.22,        // seconds before the phrase that the inhale stops
   inhale_sweep: 0.3,       // how far the inhale's pitch rises
   hiss: 0.006,             // how much air rides on the tone
+  rolloff: 2.9,            // how steeply the harmonics fall away above a horn's brightness corner; lower is buzzier
   valve_noise: 0.2,        // scales the rush and click of each slurred note change
   // A small club heard by a spaced pair of mics. walls: reflection strength of the wall
   // at 0 and of the far wall, per axis; the floor is carpeted.
@@ -155,7 +156,7 @@ const BALLAD = {
   master: {
     hall: 0.53,                                                             // hall reverb level
     threshold_db: -18, ratio: 2.2, knee_db: 6, attack: 0.025, release: 0.35,  // bus compressor
-    gain: 1.29,                                                             // lands the mix near -14 LUFS
+    gain: 1.2,                                                              // lands the mix near -14 LUFS
     drive: 1.5,                                                             // tape-style saturation
   },
 };
