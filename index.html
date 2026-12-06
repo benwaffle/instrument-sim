@@ -84,6 +84,7 @@
     <p class="about">Synthesized live in your browser. No samples.</p>
   </div>
   <div class="chips" role="group" aria-label="Visualization">
+    <button id="view-ridges" type="button" aria-pressed="false">Waves</button>
     <button id="view-score" type="button" aria-pressed="false">Score</button>
     <button id="view-bells" type="button" aria-pressed="false">Bells</button>
   </div>
@@ -356,9 +357,92 @@ function drawBells(t) {
   ctx.textAlign = 'left';
 }
 
+// --- Waves: the wave each horn is making, with its last few seconds receding behind it ---
+const WAVE_COLOR = ['#ff5d8f', '#ffb02e', '#2ee6c8', '#a98bff', '#4f9bff'];
+const NIGHT = '#0d0b16';
+const RIDGE_SPAN = 3, RIDGE_EVERY = 0.1;  // seconds of history, and seconds between its lines
+const RIDGE_POINTS = 160, RIDGE_CYCLES = 2, RIDGE_HARMONICS = 32;
+// SINES[k][i] is harmonic k + 1 at point i along the drawn cycles.
+const SINES = Array.from({ length: RIDGE_HARMONICS }, (unused, k) =>
+  Float32Array.from({ length: RIDGE_POINTS + 1 }, (alsoUnused, i) => Math.sin((k + 1) * i / RIDGE_POINTS * RIDGE_CYCLES * TAU)));
+
+// The level of each harmonic of a voice at one moment, from the same tone curve the synth uses.
+function harmonicsAt(v, seconds) {
+  if (seconds < 0 || seconds >= DATA.duration) return [];
+  const voice = VOICES[v], amp = at(voice.level, seconds) ** 0.6;
+  const f0 = 440 * 2 ** ((at(voice.pitch, seconds) - 69) / 12), corner = Math.max(at(voice.corner, seconds), 50);
+  const gains = [];
+  for (let k = 1; k <= RIDGE_HARMONICS && k * f0 < 12000; k++) {
+    const r = k * f0 / voice.bell;
+    gains.push(amp * r / Math.hypot(1, r) / (1 + (k * f0 / corner) ** 3.4));
+  }
+  return gains;
+}
+// The tallest each voice's wave gets anywhere in the piece, so every row fills its lane at its loudest.
+const TALLEST = VOICES.map((voice, v) => {
+  let tallest = 0;
+  for (let seconds = 0; seconds < DATA.duration; seconds += 0.1) {
+    const gains = harmonicsAt(v, seconds);
+    for (let i = 0; i <= RIDGE_POINTS; i++) {
+      let y = 0;
+      for (let k = 0; k < gains.length; k++) y += gains[k] * SINES[k][i];
+      tallest = Math.max(tallest, Math.abs(y));
+    }
+  }
+  return tallest;
+});
+
+function drawRidges(t) {
+  ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, W, H);
+  const rows = VOICES.length, lane = (H - 22) / (rows + 0.6);
+  const rise = lane * 0.55, tall = lane * 0.66;  // how far the history climbs, and the height of the loudest wave
+  const frontOf = v => H - 14 - lane * 0.36 - (rows - 1 - v) * lane;
+  const left = Math.max(92, W * 0.15), right = W - Math.max(14, W * 0.04);
+  const ys = new Float32Array(RIDGE_POINTS + 1);
+  ctx.lineJoin = 'round';
+  // Back to front: every line paints out whatever lies below it, so nearer ridges hide farther ones.
+  for (let v = 0; v < rows; v++) {
+    const front = frontOf(v);
+    const ages = [];
+    for (let k = Math.ceil((t - RIDGE_SPAN) / RIDGE_EVERY); k * RIDGE_EVERY < t; k++) ages.push(t - k * RIDGE_EVERY);
+    ages.push(0);
+    for (const age of ages) {
+      const gains = muted[v] ? [] : harmonicsAt(v, t - age), depth = age / RIDGE_SPAN, base = front - depth * rise;
+      let loud = 0;
+      for (let i = 0; i <= RIDGE_POINTS; i++) {
+        let y = 0;
+        for (let k = 0; k < gains.length; k++) y += gains[k] * SINES[k][i];
+        loud = Math.max(loud, Math.abs(y));
+        ys[i] = base - y / TALLEST[v] * tall;
+      }
+      const trace = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= RIDGE_POINTS; i++) ctx.lineTo(left + i / RIDGE_POINTS * (right - left), ys[i]);
+      };
+      trace(); ctx.lineTo(right, H); ctx.lineTo(left, H); ctx.closePath();
+      ctx.globalAlpha = 1; ctx.fillStyle = NIGHT; ctx.fill();
+      trace();
+      const sounding = 0.5 + 0.5 * clamp01(loud / TALLEST[v] * 4);
+      ctx.strokeStyle = WAVE_COLOR[v % WAVE_COLOR.length];
+      ctx.globalAlpha = sounding * (age ? 0.22 + 0.5 * (1 - depth) ** 1.8 : 1);
+      ctx.lineWidth = age ? 1 : 2.2;
+      ctx.stroke();
+    }
+  }
+  ctx.font = '600 10px ui-monospace, Menlo, monospace';
+  for (let v = 0; v < rows; v++) {
+    const front = frontOf(v), note = !muted[v] && loudness(v, t) > 0.03 && noteAt(v, t);
+    ctx.globalAlpha = muted[v] ? 0.35 : 1;
+    ctx.fillStyle = WAVE_COLOR[v % WAVE_COLOR.length];
+    ctx.fillText(NAMES[v].toUpperCase(), 12, front + 3);
+    if (note) { ctx.globalAlpha = 0.7; ctx.fillText(pitchName(note[2]), 12, front + 16); }
+  }
+  ctx.globalAlpha = 1;
+}
+
 // --- choosing the view -------------------------------------------------------------
-const VIEWS = { score: drawScore, bells: drawBells };
-let view = VIEWS[query.get('view')] ? query.get('view') : 'bells';
+const VIEWS = { ridges: drawRidges, score: drawScore, bells: drawBells };
+let view = VIEWS[query.get('view')] ? query.get('view') : 'ridges';
 function showView(name) {
   view = name;
   for (const other of Object.keys(VIEWS)) document.getElementById(`view-${other}`).setAttribute('aria-pressed', String(other === name));

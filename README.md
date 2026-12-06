@@ -10,7 +10,7 @@ Open `index.html` in a browser, or serve the folder:
 python3 -m http.server 8000
 ```
 
-Press **Play**. **Score** and **Bells** switch the visualization. **Mix** opens a panel where you can:
+Press **Play**. **Waves**, **Score** and **Bells** switch the visualization. Waves draws the actual wave each horn is making, rebuilt from its harmonics, with the last three seconds receding behind it. **Mix** opens a panel where you can:
 
 - switch each instrument on or off
 - loop a section (`[` and `]` set the loop's start and end at the playhead, `l` toggles it)
@@ -28,6 +28,6 @@ All five instruments are the same model with different settings (bell size, brig
 
 ## Files
 
-- `index.html`: the page, transport, mix panel and the two visualizations (Score and Bells)
+- `index.html`: the page, transport, mix panel and the three visualizations (Waves, Score and Bells)
 - `brass.js`: the synth and player
 - `ballad.js`: the piece
