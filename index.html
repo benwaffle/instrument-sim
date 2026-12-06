@@ -392,9 +392,48 @@ const TALLEST = VOICES.map((voice, v) => {
   return tallest;
 });
 
+const ALL_PITCHES = VOICES.flatMap(voice => voice.notes.map(note => note[2]));
+const LOWEST_PITCH = Math.min(...ALL_PITCHES), HIGHEST_PITCH = Math.max(...ALL_PITCHES);
+const ROLL_SECONDS = 10;  // how much of the piece the mini score shows at once
+
+// The mini score: every note as a bar at its pitch, sliding left past a fixed playhead.
+function drawRoll(t, left, right, top, bottom) {
+  const nowX = left + (right - left) * 0.3, perSecond = (right - left) / ROLL_SECONDS;
+  const xAt = seconds => nowX + (seconds - t) * perSecond;
+  const yAt = pitch => bottom - 5 - (pitch - LOWEST_PITCH) / (HIGHEST_PITCH - LOWEST_PITCH) * (bottom - top - 22);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
+  ctx.font = '10px ui-monospace, Menlo, monospace';
+  DATA.bars.forEach((seconds, bar) => {
+    const x = Math.round(xAt(seconds));
+    if (x < left || x > right) return;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)'; ctx.fillRect(x, top + 12, 1, bottom - top - 12);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.4)'; ctx.fillText(String(bar + 1), x + 4, top + 9);
+  });
+  const thick = Math.max(3, (bottom - top) / 22);
+  VOICES.forEach((voice, v) => {
+    ctx.fillStyle = WAVE_COLOR[v % WAVE_COLOR.length];
+    for (const [start, end, pitch] of voice.notes) {
+      const x0 = Math.max(xAt(start), left), x1 = Math.min(xAt(end) - 1.5, right), y = yAt(pitch) - thick / 2;
+      if (x1 <= x0) continue;
+      const played = clamp01((nowX - x0) / (x1 - x0)) * (x1 - x0);
+      ctx.globalAlpha = muted[v] ? 0.12 : 0.3;
+      ctx.beginPath(); ctx.roundRect(x0, y, x1 - x0, thick, thick / 2); ctx.fill();
+      if (played > 0 && !muted[v]) {
+        ctx.globalAlpha = t < end ? 1 : 0.75;
+        ctx.beginPath(); ctx.roundRect(x0, y, played, thick, thick / 2); ctx.fill();
+      }
+    }
+  });
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'; ctx.fillRect(Math.round(nowX), top + 12, 1, bottom - top - 12);
+  ctx.restore();
+}
+
 function drawRidges(t) {
   ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, W, H);
-  const rows = VOICES.length, lane = (H - 22) / (rows + 0.6);
+  const roll = Math.min(Math.max(H * 0.17, 64), 110);  // height of the mini score along the top
+  const rows = VOICES.length, lane = (H - roll - 22) / (rows + 0.6);
   const rise = lane * 0.55, tall = lane * 0.66;  // how far the history climbs, and the height of the loudest wave
   const frontOf = v => H - 14 - lane * 0.36 - (rows - 1 - v) * lane;
   const left = Math.max(92, W * 0.15), right = W - Math.max(14, W * 0.04);
@@ -438,6 +477,7 @@ function drawRidges(t) {
     if (note) { ctx.globalAlpha = 0.7; ctx.fillText(pitchName(note[2]), 12, front + 16); }
   }
   ctx.globalAlpha = 1;
+  drawRoll(t, left, right, 6, roll);
 }
 
 // --- choosing the view -------------------------------------------------------------
