@@ -463,6 +463,8 @@ const look = {
   spacing: 0.7,   // distance between neighbouring horns' waves; 1 leaves each its own lane, less overlaps them
 };
 
+const layer = document.createElement('canvas'), layerCtx = layer.getContext('2d');
+
 function drawRidges(t) {
   ctx.fillStyle = NIGHT; ctx.fillRect(0, 0, W, H);
   const strip = look.lines ? Math.min(Math.max(H * 0.2, 76), 130) : 0;  // height of the melody lines along the top
@@ -474,11 +476,17 @@ function drawRidges(t) {
   const frontOf = v => H - 14 - unit * 0.36 - (rows - 1 - v) * unit * look.spacing;
   const slide = reach * Math.sin(lean), climb = reach * Math.cos(lean);  // where the oldest line sits, relative to the newest
   const left = Math.max(92, W * 0.15) + Math.max(0, -slide), right = W - Math.max(14, W * 0.04) - Math.max(0, slide);
+  if (layer.width !== canvas.width || layer.height !== canvas.height) { layer.width = canvas.width; layer.height = canvas.height; }
   const ys = new Float32Array(RIDGE_POINTS + 1);
-  ctx.lineJoin = 'round';
-  // Back to front: every line paints out whatever lies below it, so nearer ridges hide farther ones.
+  const xOf = (x0, i) => x0 + i / RIDGE_POINTS * (right - left);
+  // Each horn is drawn on its own layer, oldest line first, and every line rubs out whatever of that horn lies below
+  // it. A horn's ridges therefore hide its own history but never another horn's, however much they overlap.
   for (let v = 0; v < rows; v++) {
-    const front = frontOf(v);
+    const front = frontOf(v), color = WAVE_COLOR[v % WAVE_COLOR.length];
+    layerCtx.setTransform(1, 0, 0, 1, 0, 0);
+    layerCtx.clearRect(0, 0, layer.width, layer.height);
+    layerCtx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0);
+    layerCtx.lineJoin = 'round';
     const ages = [];
     for (let k = Math.ceil((t - RIDGE_SPAN) / RIDGE_EVERY); k * RIDGE_EVERY < t; k++) ages.push(t - k * RIDGE_EVERY);
     ages.push(0);
@@ -493,18 +501,21 @@ function drawRidges(t) {
         ys[i] = base - y / TALLEST[v] * tall;
       }
       const trace = () => {
-        ctx.beginPath();
-        for (let i = 0; i <= RIDGE_POINTS; i++) ctx.lineTo(x0 + i / RIDGE_POINTS * (right - left), ys[i]);
+        layerCtx.beginPath();
+        for (let i = 0; i <= RIDGE_POINTS; i++) layerCtx.lineTo(xOf(x0, i), ys[i]);
       };
-      trace(); ctx.lineTo(x0 + right - left, H); ctx.lineTo(x0, H); ctx.closePath();
-      ctx.globalAlpha = 1; ctx.fillStyle = NIGHT; ctx.fill();
+      trace(); layerCtx.lineTo(xOf(x0, RIDGE_POINTS), H); layerCtx.lineTo(x0, H); layerCtx.closePath();
+      layerCtx.globalCompositeOperation = 'destination-out';
+      layerCtx.globalAlpha = 1; layerCtx.fill();
+      layerCtx.globalCompositeOperation = 'source-over';
       trace();
       const sounding = 0.5 + 0.5 * clamp01(loud / TALLEST[v] * 4);
-      ctx.strokeStyle = WAVE_COLOR[v % WAVE_COLOR.length];
-      ctx.globalAlpha = sounding * (age ? 0.22 + 0.5 * (1 - depth) ** 1.8 : 1);
-      ctx.lineWidth = age ? 1 : 2.2;
-      ctx.stroke();
+      layerCtx.strokeStyle = color;
+      layerCtx.globalAlpha = sounding * (age ? 0.22 + 0.5 * (1 - depth) ** 1.8 : 1);
+      layerCtx.lineWidth = age ? 1 : 2.2;
+      layerCtx.stroke();
     }
+    ctx.drawImage(layer, 0, 0, W, H);
   }
   ctx.font = '600 10px ui-monospace, Menlo, monospace';
   for (let v = 0; v < rows; v++) {
