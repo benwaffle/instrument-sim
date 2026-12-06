@@ -1,0 +1,33 @@
+# instrument-sim
+
+A one-minute brass ballad (two trumpets, two horns, a tuba) synthesized from scratch in the browser. No samples and no audio files: the page computes the sound while it plays.
+
+## Run it
+
+Open `index.html` in a browser, or serve the folder:
+
+```bash
+python3 -m http.server 8000
+```
+
+Press **Play**. **Mix** opens a panel where you can:
+
+- switch each instrument on or off
+- loop a section (`[` and `]` set the loop's start and end at the playhead, `l` toggles it)
+- move the trumpet tone sliders (brightness, vibrato, breath noise, and so on) and the room and hall levels while it plays
+- copy the current slider values as JSON
+
+## How it works
+
+All five instruments are the same model with different settings (bell size, brightness, vibrato, attack speed).
+
+1. **Score** (`ballad.js`): bars of notes with a velocity and articulation flags (slur, scoop, bend, crescendo), plus the settings for each part, the room and the master chain.
+2. **Performance** (`brass.js`, `flatten` and `perform`): turns each part into control curves the way a player would shape them: pitch with slur glides, bends, vibrato and drift; blowing level with swells, tapers and breaths; and how open the tone is.
+3. **Tone** (`makeSynth`): additive synthesis, one sine per harmonic. The harder the player blows, the higher the spectrum's roll-off corner climbs, so louder is brighter. A bell high-pass thins the low harmonics, each harmonic wanders a little, and filtered noise adds breath, valve and inhale sounds. Runs in an AudioWorklet.
+4. **Room and master** (`roomResponse`, `createPlayer`): each player gets an image-source impulse response for their spot in a small club, as heard by a spaced pair of mics. Then a hall reverb, bus compressor, EQ and a little saturation.
+
+## Files
+
+- `index.html`: the page, transport, mix panel and visualization
+- `brass.js`: the synth and player
+- `ballad.js`: the piece
