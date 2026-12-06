@@ -252,14 +252,14 @@ function cornerAt(voice, i, brightness = 1, dynamics = 1, vibrato = 1) {
 function muteGain(kind, hz) {
   const peak = (centre, octaves, gain) => gain * Math.exp(-((Math.log2(hz / centre) / octaves) ** 2));
   if (kind === 'harmon') {
-    // Almost nothing below 1 kHz, then the nasal buzz of the mute's two cavity resonances.
-    const x = (hz / 1300) ** 2;
-    return 0.9 * x / (1 + x) * (1 + peak(1700, 0.4, 1.5) + peak(3600, 0.45, 0.8));
+    // The body of the note is gone below 1.5 kHz. What is left is a thin buzz: three narrow resonances of the
+    // mute's cavity, and more sizzle above them than the open bell lets out.
+    const x = (hz / 1500) ** 4;
+    return 0.42 * x / (1 + x) * (1 + peak(1800, 0.22, 5) + peak(3400, 0.25, 3) + peak(5200, 0.3, 1.5)) * Math.min(1 + hz / 2500, 4);
   }
   if (kind === 'cup') {
-    // The cup covers the bell: the lows thinned a little, a bump near 1 kHz, the top closed in.
-    const x = hz / 400;
-    return 0.8 * x / Math.hypot(1, x) * (1 + peak(1000, 0.6, 0.8)) / (1 + (hz / 2400) ** 2);
+    // The cup covers the bell: a hollow, covered tone with a bump near 900 Hz and the top closed in.
+    return 0.8 * (1 + peak(900, 0.5, 1.5)) / (1 + (hz / 1500) ** 3);
   }
   return 1;
 }

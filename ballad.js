@@ -72,7 +72,7 @@ const HORN_HIGH = [
     [[0, 'A3', 4, 64, '']],
     [[0, 'Bb3', 3.6, 66, 'sd']],
     [[0, 'G3', 6, 68, '']],
-    [[2, 'A3', 5, 66, 'sd']],
+    [[2, 'F3', 5, 66, 'sd']],
   ];
 
 const HORN_LOW = [
@@ -87,7 +87,7 @@ const HORN_LOW = [
     [[0, 'E3', 3.6, 68, 'sd']],
     [[0, 'F3', 7.6, 62, 'd']],
     [],
-    [[0, 'E3', 6, 66, '']],
+    [[0, 'C#3', 6, 66, '']],
     [[2, 'D3', 5, 64, 'sd']],
   ];
 
@@ -121,10 +121,10 @@ const BALLAD = {
   //   hall             how much of it is sent to the hall reverb
   //   muted            passages played with a mute in the bell, each [from, to] in beats from the start
   parts: [
-    { instrument: 'trumpet', notes: LEAD, position: [2.6, 2.6, 1.5], tone: 1.1, air: 1.0, brightness: 1.48, bell: 1660,
-      vibrato: 0.5, muted: MUTED },
-    { instrument: 'trumpet', notes: SECOND, position: [2.6, 4.0, 1.5], tone: 1.3, air: 0.7, brightness: 1.3, bell: 1660,
-      vibrato: 0.5, muted: MUTED },
+    { instrument: 'trumpet', notes: LEAD, position: [3.5, 2.6, 1.5], tone: 1.5, air: 1.0, brightness: 1.48, bell: 1660,
+      vibrato: 0.5, muted: MUTED, hall: 0.7 },
+    { instrument: 'trumpet', notes: SECOND, position: [3.5, 4.0, 1.5], tone: 1.75, air: 0.7, brightness: 1.3, bell: 1660,
+      vibrato: 0.5, muted: MUTED, hall: 0.7 },
     { instrument: 'horn', notes: HORN_HIGH, position: [1.6, 1.7, 1.4], tone: 0.82, air: 0.12, brightness: 0.81, bell: 450,
       vibrato: 0.4, level_smoothing: 0.05 },
     { instrument: 'horn', notes: HORN_LOW, position: [1.6, 4.9, 1.4], tone: 1.14, air: 0.12, brightness: 0.81, bell: 450,
