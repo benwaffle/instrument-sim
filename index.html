@@ -88,6 +88,10 @@
     <button id="view-score" type="button" aria-pressed="false">Score</button>
     <button id="view-bells" type="button" aria-pressed="false">Bells</button>
   </div>
+  <div class="chips" role="group" aria-label="Version of the piece">
+    <button id="version-original" type="button" aria-pressed="false">Original</button>
+    <button id="version-suspensions" type="button" aria-pressed="false">Suspensions</button>
+  </div>
 </header>
 
 <div class="stagewrap"><canvas id="view" aria-label="Visualization of the five brass parts as they play"></canvas></div>
@@ -129,15 +133,16 @@
 <script src="ballad.js"></script>
 <script src="brass.js"></script>
 <script type="module">
-const audio = await createPlayer(BALLAD);
-const DATA = audio.visual;
-const VOICES = DATA.voices;
+const query = new URLSearchParams(location.search);
+let version = VERSIONS[query.get('version')] ? query.get('version') : 'original';
+const audio = await createPlayer(VERSIONS[version]);
+// The curves of the version being played; `measure` keeps what is worked out from them in step.
+let DATA = audio.visual, VOICES = DATA.voices;
 const canvas = document.getElementById('view');
 const ctx = canvas.getContext('2d');
 const playButton = document.getElementById('play');
 const seek = document.getElementById('seek');
 const clock = document.getElementById('clock');
-const query = new URLSearchParams(location.search);
 const still = query.has('t') ? Number(query.get('t')) : null;  // ?t=seconds freezes one frame
 const TAU = Math.PI * 2;
 const clamp01 = x => Math.min(Math.max(x, 0), 1);
@@ -150,7 +155,7 @@ const NAMES = audio.voices.map(instrument => {
   return numbered ? `${name} ${instrumentCount[instrument]}` : name;
 });
 const muted = VOICES.map(() => false);
-const loudest = VOICES.map(voice => Math.max(...voice.level));
+let loudest, TALLEST, LOWEST_PITCH, HIGHEST_PITCH, STEADY_PITCH;
 
 function at(curve, t) {
   const x = t * DATA.rate, i = Math.min(Math.max(Math.floor(x), 0), curve.length - 2), f = clamp01(x - i);
@@ -382,33 +387,38 @@ function harmonicsAt(v, seconds) {
   }
   return gains;
 }
-// The tallest each voice's wave gets anywhere in the piece, so every row fills its lane at its loudest.
-const TALLEST = VOICES.map((voice, v) => {
-  let tallest = 0;
-  for (let seconds = 0; seconds < DATA.duration; seconds += 0.1) {
-    const gains = harmonicsAt(v, seconds);
-    for (let i = 0; i <= RIDGE_POINTS; i++) {
-      let y = 0;
-      for (let k = 0; k < gains.length; k++) y += gains[k] * SINES[k][i];
-      tallest = Math.max(tallest, Math.abs(y));
-    }
-  }
-  return tallest;
-});
-
-const ALL_PITCHES = VOICES.flatMap(voice => voice.notes.map(note => note[2]));
-const LOWEST_PITCH = Math.min(...ALL_PITCHES), HIGHEST_PITCH = Math.max(...ALL_PITCHES);
 const LINES_BEHIND = 3.5, LINES_AHEAD = 6.5;  // seconds of each line shown either side of the playhead
-const WIGGLE = 6;  // how many times larger than life vibrato and scoops are drawn
-// Each voice's pitch with the vibrato averaged out: the mean over one vibrato cycle.
-const STEADY_PITCH = VOICES.map(voice => {
-  const reach = Math.round(DATA.rate / BALLAD.vibrato_rate / 2);
-  return voice.pitch.map((unused, i) => {
-    let sum = 0, count = 0;
-    for (let j = Math.max(0, i - reach); j <= Math.min(voice.pitch.length - 1, i + reach); j++) { sum += voice.pitch[j]; count++; }
-    return sum / count;
+const WIGGLE = 3;  // how many times larger than life vibrato and scoops are drawn
+
+// Works out what the views need to know about the whole performance.
+function measure() {
+  loudest = VOICES.map(voice => Math.max(...voice.level));
+  // The tallest each voice's wave gets anywhere in the piece, so every row fills its lane at its loudest.
+  TALLEST = VOICES.map((voice, v) => {
+    let tallest = 0;
+    for (let seconds = 0; seconds < DATA.duration; seconds += 0.1) {
+      const gains = harmonicsAt(v, seconds);
+      for (let i = 0; i <= RIDGE_POINTS; i++) {
+        let y = 0;
+        for (let k = 0; k < gains.length; k++) y += gains[k] * SINES[k][i];
+        tallest = Math.max(tallest, Math.abs(y));
+      }
+    }
+    return tallest;
   });
-});
+  const pitches = VOICES.flatMap(voice => voice.notes.map(note => note[2]));
+  LOWEST_PITCH = Math.min(...pitches); HIGHEST_PITCH = Math.max(...pitches);
+  // Each voice's pitch with the vibrato averaged out: the mean over one vibrato cycle.
+  STEADY_PITCH = VOICES.map(voice => {
+    const reach = Math.round(DATA.rate / BALLAD.vibrato_rate / 2);
+    return voice.pitch.map((unused, i) => {
+      let sum = 0, count = 0;
+      for (let j = Math.max(0, i - reach); j <= Math.min(voice.pitch.length - 1, i + reach); j++) { sum += voice.pitch[j]; count++; }
+      return sum / count;
+    });
+  });
+}
+measure();
 
 // The melody lines: each part's pitch as a curve sliding left past a fixed playhead. What has been played is drawn
 // in the part's colour, as thick as it was loud; what is coming is a thin grey line.
@@ -541,6 +551,19 @@ function showView(name) {
 }
 for (const name of Object.keys(VIEWS)) document.getElementById(`view-${name}`).addEventListener('click', () => showView(name));
 showView(view);
+
+// --- choosing the version of the piece ----------------------------------------------
+function showVersion(name) {
+  if (name !== version) {
+    version = name;
+    audio.setScore(VERSIONS[name]);
+    DATA = audio.visual; VOICES = DATA.voices;
+    measure();
+  }
+  for (const other of Object.keys(VERSIONS)) document.getElementById(`version-${other}`).setAttribute('aria-pressed', String(other === name));
+}
+for (const name of Object.keys(VERSIONS)) document.getElementById(`version-${name}`).addEventListener('click', () => showVersion(name));
+showVersion(version);
 
 // --- transport -------------------------------------------------------------------
 const stamp = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;

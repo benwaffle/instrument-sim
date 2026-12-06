@@ -40,6 +40,25 @@ const SECOND = [
     [[0, 'C#5', 2, 72, 'sv'], [2, 'A4', 2, 66, 'sv'], [4, 'F4', 3, 64, 'svd']],
   ];
 
+// The second trumpet with suspensions against the lead: it holds a note over while the lead moves on, so the two
+// rub a second or a seventh apart until one of them steps down. Bars 2 to 3 and 4 to 5 hold over the bar line,
+// bar 8 moves to A early so the lead's G is the one left hanging, and bar 11 holds C under the lead's D.
+const SECOND_SUSPENDED = [
+    [],
+    [[0, 'F4', 2.5, 70, 'cv'], [2.5, 'G4', 0.5, 70, 's'], [3, 'A4', 0.5, 76, 's'], [3.5, 'C5', 2, 78, 's']],
+    [[1.5, 'Bb4', 1.5, 70, 'svd']],
+    [[0.5, 'Bb4', 2.5, 76, 'v'], [3, 'D5', 2, 80, 's']],
+    [[1, 'C#5', 1, 74, 's'], [2, 'A4', 1.8, 70, 'svd']],
+    [[1, 'F4', 0.5, 72, ''], [1.5, 'A4', 0.5, 80, 's'], [2, 'F5', 2, 86, 'scv']],
+    [[0, 'D5', 2.5, 90, 'sv'], [2.5, 'F5', 0.5, 88, 's'], [3, 'E5', 0.5, 82, 's'], [3.5, 'D5', 0.5, 76, 'sd']],
+    [[0.5, 'Bb4', 1, 84, 'v'], [1.5, 'A4', 1, 82, 's'], [2.5, 'G4', 1.5, 78, 'sv']],
+    [[0, 'Bb4', 1.5, 76, 's'], [1.5, 'A4', 1, 72, 's'], [2.5, 'G4', 0.5, 72, 's'], [3, 'E4', 1, 66, 'sd']],
+    [[2, 'F4', 2, 66, 'cv']],
+    [[0, 'D5', 1.5, 78, 'sv'], [1.5, 'C5', 1, 74, 's'], [2.5, 'Bb4', 0.5, 68, 's'], [3, 'G4', 1, 62, 'sd']],
+    [[1, 'A4', 0.5, 66, ''], [1.5, 'C#5', 0.5, 72, 's'], [2, 'E5', 1.5, 82, 'sv'], [3.5, 'D5', 0.5, 74, 's']],
+    [[0, 'C#5', 2, 72, 'sv'], [2, 'A4', 2, 66, 'sv'], [4, 'F4', 3, 64, 'svd']],
+  ];
+
 const HORN_HIGH = [
     [],
     [[0, 'A3', 7.6, 68, 'd']],
@@ -140,3 +159,11 @@ const BALLAD = {
     drive: 1.5,                                                             // tape-style saturation
   },
 };
+
+// The ballad again with the second trumpet's suspensions; everything else is the same.
+const BALLAD_SUSPENDED = {
+  ...BALLAD,
+  parts: BALLAD.parts.map(part => (part.notes === SECOND ? { ...part, notes: SECOND_SUSPENDED } : part)),
+};
+
+const VERSIONS = { original: BALLAD, suspensions: BALLAD_SUSPENDED };

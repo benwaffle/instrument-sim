@@ -465,6 +465,7 @@ registerProcessor('brass', class extends AudioWorkletProcessor {
     this.playing = false;
     this.quanta = 0;
     this.port.onmessage = ({ data }) => {
+      if ('performance' in data) this.synth = makeSynth(data.performance, sampleRate);
       if ('playing' in data) this.playing = data.playing;
       if ('seek' in data) this.synth.seek(data.seek);
       if ('param' in data) this.synth.params[data.param] = data.value;
@@ -551,10 +552,10 @@ function roomResponse(room, source, mic, sampleRate, random) {
 
 // --- createPlayer: the audio graph and its transport -------------------------------
 // The returned object stands in for an <audio> element (currentTime, paused, ended, play,
-// pause, play/pause events) and adds setParam, setMute, setLoop and the curves to draw from.
+// pause, play/pause events) and adds setParam, setMute, setLoop, setScore and the curves to draw from.
 
 async function createPlayer(score, { offline = false } = {}) {
-  const performance = performScore(score);
+  let performance = performScore(score);
   const context = offline
     ? new OfflineAudioContext(2, Math.ceil(performance.duration * 44100), 44100)
     : new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'playback' });
@@ -575,7 +576,8 @@ async function createPlayer(score, { offline = false } = {}) {
   // The synth and the compressor: in a worklet where the page allows one, else on the main thread.
   const report = { seconds: 0, time: 0, ended: false };
   let post, synthNode, compressor = null, thread = 'worklet';
-  const synthData = { duration: performance.duration, hiss: performance.hiss, voices: performance.voices.map(({ notes, ...voice }) => voice) };
+  const synthDataOf = ({ duration, hiss, voices }) => ({ duration, hiss, voices: voices.map(({ notes, ...voice }) => voice) });
+  const synthData = synthDataOf(performance);
   try {
     const url = URL.createObjectURL(new Blob([WORKLET_SOURCE], { type: 'text/javascript' }));
     const refused = new Promise((_, reject) => setTimeout(() => reject(new Error('worklet did not load')), 2000));
@@ -592,7 +594,7 @@ async function createPlayer(score, { offline = false } = {}) {
     }
   } catch (error) {
     thread = 'main';
-    const synth = makeSynth(synthData, rate);
+    let synth = makeSynth(synthData, rate);
     let playing = false;
     synthNode = context.createScriptProcessor(2048, 0, voiceCount);
     synthNode.onaudioprocess = event => {
@@ -602,6 +604,7 @@ async function createPlayer(score, { offline = false } = {}) {
       if (playing) Object.assign(report, { seconds: synth.seconds, time: context.currentTime, ended: synth.ended });
     };
     post = message => {
+      if ('performance' in message) synth = makeSynth(message.performance, rate);
       if ('playing' in message) playing = message.playing;
       if ('seek' in message) synth.seek(message.seek);
       if ('param' in message) synth.params[message.param] = message.value;
@@ -703,7 +706,7 @@ async function createPlayer(score, { offline = false } = {}) {
   // The curves a visualizer draws from, 30 frames a second.
   const VISUAL_RATE = 30, visualStep = CONTROL_RATE / VISUAL_RATE;
   const sampled = (length, value) => Array.from({ length: Math.floor(length / visualStep) }, (_, i) => value(Math.floor(i * visualStep)));
-  const visual = {
+  const visualOf = performance => ({
     rate: VISUAL_RATE,
     duration: performance.duration,
     bars: performance.bars,
@@ -718,11 +721,15 @@ async function createPlayer(score, { offline = false } = {}) {
         notes: voice.notes.map(note => [note.start, note.end, note.pitch, note.flags]),
       };
     }),
-  };
+  });
+  let visual = visualOf(performance);
+  // What has been set on the synth, so a synth made for another score can be set the same way.
+  const sentParams = {}, sentMutes = {};
 
   return {
-    context, thread, visual,
-    duration: performance.duration,
+    context, thread,
+    get visual() { return visual; },
+    get duration() { return performance.duration; },
     voices: performance.voices.map(voice => voice.instrument),
     get paused() { return paused; },
     get ended() { return ended; },
@@ -751,13 +758,25 @@ async function createPlayer(score, { offline = false } = {}) {
     setParam(name, value) {
       if (name === 'room') reflectionGains.forEach(gain => gain.gain.setTargetAtTime(value, context.currentTime, 0.03));
       else if (name === 'hall') { if (hallGain) hallGain.gain.setTargetAtTime(value, context.currentTime, 0.03); }
-      else post({ param: name, value });
+      else { sentParams[name] = value; post({ param: name, value }); }
     },
-    setMute(index, muted) { post({ mute: index, muted }); },
+    setMute(index, muted) { sentMutes[index] = muted; post({ mute: index, muted }); },
     // Repeats [start, end] in seconds until cleared with null.
     setLoop(range) {
       loop = range;
       post({ loop: range });
+    },
+    // Plays another score from the current position. It must be for the same players in the same room;
+    // the dials, mutes and loop carry over.
+    setScore(next) {
+      const seconds = position();
+      performance = performScore(next);
+      visual = visualOf(performance);
+      post({ performance: synthDataOf(performance) });
+      for (const [name, value] of Object.entries(sentParams)) post({ param: name, value });
+      for (const [index, muted] of Object.entries(sentMutes)) post({ mute: Number(index), muted });
+      post({ loop });
+      if (!ended) this.currentTime = seconds;
     },
   };
 }
