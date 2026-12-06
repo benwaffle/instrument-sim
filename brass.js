@@ -294,7 +294,7 @@ function makeSynth(performance, sampleRate) {
   //   vibrato  scales vibrato and pitch drift
   //   breath   scales the air riding on the tone
   //   mute     which mute the muted passages use: 'plunger', 'harmon', 'cup', or 'open' for none
-  const params = { brass: 1, vibrato: 1, breath: 1, mute: 'plunger' };
+  const params = { brass: 1, vibrato: 1, breath: 1, mute: 'open' };
   const SHIMMER = 0.07;  // how far each harmonic's level wanders
   let position = 0;
   let loop = null;  // [first sample, sample after the last]

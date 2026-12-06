@@ -382,7 +382,7 @@ const RIDGE_POINTS = 160, RIDGE_CYCLES = 2, RIDGE_HARMONICS = 32;
 const SINES = Array.from({ length: RIDGE_HARMONICS }, (unused, k) =>
   Float32Array.from({ length: RIDGE_POINTS + 1 }, (alsoUnused, i) => Math.sin((k + 1) * i / RIDGE_POINTS * RIDGE_CYCLES * TAU)));
 
-let mute = 'plunger';  // which mute the muted passages use; 'open' for none
+let mute = 'open';  // which mute the muted passages use; 'open' for none
 const mutedAt = (v, seconds) => mute !== 'open' && at(VOICES[v].mute, seconds) > 0.5;
 
 // The level of each harmonic of a voice at one moment, from the same tone curve the synth uses.
