@@ -111,6 +111,10 @@ function perform(part, notes, breaths, score, total, random) {
   };
   const frame = seconds => Math.min(Math.max(Math.floor(seconds * CONTROL_RATE), 0), total);
 
+  const mute = curve();  // 1 while the mute is in
+  const clock = makeClock(score);
+  for (const [from, to] of part.muted ?? []) mute.fill(1, frame(clock(from)), frame(clock(to)));
+
   const pitchTarget = curve().fill(notes[0].pitch);
   const levelTarget = curve(), bend = curve(), vibratoDepth = curve();
   const slur = curve();     // 1 at the middle of each slurred note change
@@ -212,7 +216,7 @@ function perform(part, notes, breaths, score, total, random) {
       inhaleMouth[j] = strength * rise;
     }
   }
-  return { pitch, wobble, jitter, level, openness, articulation, chiff, inhale, inhaleThroat, inhaleMouth };
+  return { pitch, wobble, jitter, level, openness, articulation, chiff, inhale, inhaleThroat, inhaleMouth, mute };
 }
 
 // Everything the synth needs to play the score: a set of control curves per voice.
@@ -244,8 +248,24 @@ function cornerAt(voice, i, brightness = 1, dynamics = 1, vibrato = 1) {
     * (1 + 0.07 * vibrato * c.wobble[i] / 0.3) * c.articulation[i];
 }
 
+// How much of a harmonic at `hz` gets out of a bell with a mute in it, next to the open bell.
+function muteGain(kind, hz) {
+  const peak = (centre, octaves, gain) => gain * Math.exp(-((Math.log2(hz / centre) / octaves) ** 2));
+  if (kind === 'harmon') {
+    // Almost nothing below 1 kHz, then the nasal buzz of the mute's two cavity resonances.
+    const x = (hz / 1300) ** 2;
+    return 0.9 * x / (1 + x) * (1 + peak(1700, 0.4, 1.5) + peak(3600, 0.45, 0.8));
+  }
+  if (kind === 'cup') {
+    // The cup covers the bell: the lows thinned a little, a bump near 1 kHz, the top closed in.
+    const x = hz / 400;
+    return 0.8 * x / Math.hypot(1, x) * (1 + peak(1000, 0.6, 0.8)) / (1 + (hz / 2400) ** 2);
+  }
+  return 1;
+}
+
 // --- makeSynth: control curves into sound -----------------------------------------
-// Self-contained on purpose: its source text is also loaded into an AudioWorklet.
+// Uses nothing outside itself but muteGain: the source text of both is also loaded into an AudioWorklet.
 
 function makeSynth(performance, sampleRate) {
   const CHUNK = 128;
@@ -261,7 +281,8 @@ function makeSynth(performance, sampleRate) {
   //   brass    how brassy every horn is: brightness, bell cutoff and roll-off moved together
   //   vibrato  scales vibrato and pitch drift
   //   breath   scales the air riding on the tone
-  const params = { brass: 1, vibrato: 1, breath: 1 };
+  //   mute     which mute the muted passages use: 'harmon', 'cup', or 'open' for none
+  const params = { brass: 1, vibrato: 1, breath: 1, mute: 'harmon' };
   const SHIMMER = 0.07;  // how far each harmonic's level wanders
   let position = 0;
   let loop = null;  // [first sample, sample after the last]
@@ -342,6 +363,7 @@ function makeSynth(performance, sampleRate) {
       * (1 + 0.07 * wobble / 0.3) * at(curves.articulation, frame);
     const bell = source.bell * Math.pow(1.75, brass);  // below this the bell radiates poorly, so low harmonics are weak
     const rolloff = performance.rolloff - 0.5 * brass;
+    const muted = at(curves.mute, frame) > 0.5 && params.mute !== 'open';
     const point = sample / sampleRate * SHIMMER_HZ, p0 = Math.floor(point), blend = point - p0;
     let count = 0;
     if (level > 1e-4) {
@@ -349,7 +371,8 @@ function makeSynth(performance, sampleRate) {
       for (let k = 1; k <= MAX_HARMONICS && k * f < top; k++) {
         const fk = k * f, r = fk / bell;
         const drift = wander(voice.index, k, p0) * (1 - blend) + wander(voice.index, k, p0 + 1) * blend;
-        gains[k] = r / Math.sqrt(1 + r * r) / (1 + Math.pow(fk / corner, rolloff)) * (1 + SHIMMER * drift);
+        gains[k] = r / Math.sqrt(1 + r * r) / (1 + Math.pow(fk / corner, rolloff)) * (1 + SHIMMER * drift)
+          * (muted ? muteGain(params.mute, fk) : 1);
         count = k;
       }
     }
@@ -462,7 +485,7 @@ function makeCompressor(settings, sampleRate) {
   };
 }
 
-const WORKLET_SOURCE = makeSynth.toString() + makeCompressor.toString() + `
+const WORKLET_SOURCE = muteGain.toString() + makeSynth.toString() + makeCompressor.toString() + `
 registerProcessor('brass', class extends AudioWorkletProcessor {
   constructor(options) {
     super();
@@ -650,7 +673,7 @@ async function createPlayer(score, { offline = false } = {}) {
     return reflectionGain;
   });
 
-  let hallGain = null;
+  let hallGain = null, bassShelf = null;
   const master = score.master;
   if (master) {
     // A long, dark, wide tail to sit behind the modelled room.
@@ -675,11 +698,12 @@ async function createPlayer(score, { offline = false } = {}) {
     const rumble = context.createBiquadFilter();  // nothing useful lives below the tuba
     rumble.type = 'highpass'; rumble.frequency.value = 28; rumble.Q.value = -3.01;
     // Weight, a dip where brass turns harsh, and air.
-    const eq = [['lowshelf', 110, 1.5], ['peaking', 3000, -1.5], ['highshelf', 9000, 1.5]].map(([type, freq, gain]) => {
+    const eq = [['lowshelf', 110, master.bass], ['peaking', 3000, -1.5], ['highshelf', 9000, 1.5]].map(([type, freq, gain]) => {
       const filter = context.createBiquadFilter();
       filter.type = type; filter.frequency.value = freq; filter.gain.value = gain; filter.Q.value = 1;
       return filter;
     });
+    bassShelf = eq[0];
     const level = context.createGain();
     level.gain.value = master.gain;
     // A little tape-style saturation. The table spans -4..4 so peaks above full scale still land on the curve.
@@ -724,6 +748,7 @@ async function createPlayer(score, { offline = false } = {}) {
         level: sampled(n, i => c.level[i]),
         corner: sampled(n, i => cornerAt(voice, i)),
         breath: sampled(n, i => c.inhale[i]),
+        mute: sampled(n, i => c.mute[i]),
         notes: voice.notes.map(note => [note.start, note.end, note.pitch, note.flags]),
       };
     }),
@@ -764,6 +789,7 @@ async function createPlayer(score, { offline = false } = {}) {
     setParam(name, value) {
       if (name === 'room') reflectionGains.forEach(gain => gain.gain.setTargetAtTime(value, context.currentTime, 0.03));
       else if (name === 'hall') { if (hallGain) hallGain.gain.setTargetAtTime(value, context.currentTime, 0.03); }
+      else if (name === 'bass') { if (bassShelf) bassShelf.gain.setTargetAtTime(value, context.currentTime, 0.03); }
       else { sentParams[name] = value; post({ param: name, value }); }
     },
     setMute(index, muted) { sentMutes[index] = muted; post({ mute: index, muted }); },

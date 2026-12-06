@@ -107,6 +107,9 @@ const TUBA = [
     [[2, 'D2', 5, 70, 'sd']],
   ];
 
+// The trumpets play the opening and the close with mutes in, and take them out for the climb in bars 6 to 9.
+const MUTED = [[0, 20], [36.5, 60]];
+
 const BALLAD = {
   // Each part has its notes and:
   //   position         where the player stands in the room, metres
@@ -116,16 +119,17 @@ const BALLAD = {
   //   vibrato          scales its vibrato depth
   //   level_smoothing  its own attack speed, in place of the score's
   //   hall             how much of it is sent to the hall reverb
+  //   muted            passages played with a mute in the bell, each [from, to] in beats from the start
   parts: [
     { instrument: 'trumpet', notes: LEAD, position: [2.6, 2.6, 1.5], tone: 1.1, air: 1.0, brightness: 1.48, bell: 1660,
-      vibrato: 0.5 },
+      vibrato: 0.5, muted: MUTED },
     { instrument: 'trumpet', notes: SECOND, position: [2.6, 4.0, 1.5], tone: 1.3, air: 0.7, brightness: 1.3, bell: 1660,
-      vibrato: 0.5 },
-    { instrument: 'horn', notes: HORN_HIGH, position: [1.6, 1.7, 1.4], tone: 0.82, air: 0.12, brightness: 0.81, bell: 790,
+      vibrato: 0.5, muted: MUTED },
+    { instrument: 'horn', notes: HORN_HIGH, position: [1.6, 1.7, 1.4], tone: 0.82, air: 0.12, brightness: 0.81, bell: 450,
       vibrato: 0.4, level_smoothing: 0.05 },
-    { instrument: 'horn', notes: HORN_LOW, position: [1.6, 4.9, 1.4], tone: 1.14, air: 0.12, brightness: 0.81, bell: 790,
+    { instrument: 'horn', notes: HORN_LOW, position: [1.6, 4.9, 1.4], tone: 1.14, air: 0.12, brightness: 0.81, bell: 450,
       vibrato: 0.4, level_smoothing: 0.05 },
-    { instrument: 'tuba', notes: TUBA, position: [1.2, 3.3, 1.2], tone: 0.36, air: 0.36, brightness: 0.74, bell: 385,
+    { instrument: 'tuba', notes: TUBA, position: [1.2, 3.3, 1.2], tone: 0.5, air: 0.36, brightness: 0.74, bell: 160,
       vibrato: 0.2, level_smoothing: 0.05, hall: 0.35 },
   ],
   bpm: 58,
@@ -155,6 +159,7 @@ const BALLAD = {
   },
   master: {
     hall: 0.53,                                                             // hall reverb level
+    bass: 3,                                                                // dB of low shelf under 110 Hz
     threshold_db: -18, ratio: 2.2, knee_db: 6, attack: 0.025, release: 0.35,  // bus compressor
     gain: 1.2,                                                              // lands the mix near -14 LUFS
     drive: 1.5,                                                             // tape-style saturation

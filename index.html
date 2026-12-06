@@ -118,7 +118,13 @@
   <div class="chips" id="chips"></div>
   <h2>Tone</h2>
   <div id="tone-dials"></div>
-  <h2>Space</h2>
+  <h2>Trumpet mute</h2>
+  <div class="chips" role="group" aria-label="Mute used in the muted passages">
+    <button id="mute-harmon" type="button" aria-pressed="false">Harmon</button>
+    <button id="mute-cup" type="button" aria-pressed="false">Cup</button>
+    <button id="mute-open" type="button" aria-pressed="false">None</button>
+  </div>
+  <h2>Room and bass</h2>
   <div id="space-dials"></div>
   <h2>Waves view</h2>
   <div class="chips"><button id="lines-toggle" type="button" aria-pressed="true">Melody lines</button></div>
@@ -375,6 +381,9 @@ const RIDGE_POINTS = 160, RIDGE_CYCLES = 2, RIDGE_HARMONICS = 32;
 const SINES = Array.from({ length: RIDGE_HARMONICS }, (unused, k) =>
   Float32Array.from({ length: RIDGE_POINTS + 1 }, (alsoUnused, i) => Math.sin((k + 1) * i / RIDGE_POINTS * RIDGE_CYCLES * TAU)));
 
+let mute = 'harmon';  // which mute the muted passages use; 'open' for none
+const mutedAt = (v, seconds) => mute !== 'open' && at(VOICES[v].mute, seconds) > 0.5;
+
 // The level of each harmonic of a voice at one moment, from the same tone curve the synth uses.
 function harmonicsAt(v, seconds) {
   if (seconds < 0 || seconds >= DATA.duration) return [];
@@ -383,7 +392,7 @@ function harmonicsAt(v, seconds) {
   const gains = [];
   for (let k = 1; k <= RIDGE_HARMONICS && k * f0 < 12000; k++) {
     const r = k * f0 / voice.bell;
-    gains.push(amp * r / Math.hypot(1, r) / (1 + (k * f0 / corner) ** DATA.rolloff));
+    gains.push(amp * r / Math.hypot(1, r) / (1 + (k * f0 / corner) ** DATA.rolloff) * (mutedAt(v, seconds) ? muteGain(mute, k * f0) : 1));
   }
   return gains;
 }
@@ -533,7 +542,7 @@ function drawRidges(t) {
     ctx.globalAlpha = muted[v] ? 0.35 : 1;
     ctx.fillStyle = WAVE_COLOR[v % WAVE_COLOR.length];
     ctx.fillText(NAMES[v].toUpperCase(), 12, front + 3);
-    if (note) { ctx.globalAlpha = 0.7; ctx.fillText(pitchName(note[2]), 12, front + 16); }
+    if (note) { ctx.globalAlpha = 0.7; ctx.fillText(pitchName(note[2]) + (mutedAt(v, t) ? ' MUTED' : ''), 12, front + 16); }
   }
   ctx.globalAlpha = 1;
   if (look.lines) {
@@ -652,6 +661,7 @@ const TONE_DIALS = [
 const SPACE_DIALS = [
   ['room', 'Room reflections', 0, 2, 0.01, 1],
   ['hall', 'Hall reverb', 0, 1, 0.01, BALLAD.master.hall],
+  ['bass', 'Bass, dB', 0, 9, 0.1, BALLAD.master.bass],
 ];
 const LOOK_DIALS = [
   ['angle', 'History angle, degrees', -60, 60, 1, look.angle],
@@ -680,6 +690,16 @@ addDials(TONE_DIALS, document.getElementById('tone-dials'), setSynthParam);
 addDials(SPACE_DIALS, document.getElementById('space-dials'), setSynthParam);
 addDials(LOOK_DIALS, document.getElementById('look-dials'), (name, value) => { look[name] = value; });
 
+const MUTES = ['harmon', 'cup', 'open'];
+function showMute(kind) {
+  mute = kind;
+  audio.setParam('mute', kind);
+  measure();
+  for (const other of MUTES) document.getElementById(`mute-${other}`).setAttribute('aria-pressed', String(other === kind));
+}
+for (const kind of MUTES) document.getElementById(`mute-${kind}`).addEventListener('click', () => showMute(kind));
+showMute(mute);
+
 const linesToggle = document.getElementById('lines-toggle');
 linesToggle.addEventListener('click', () => {
   look.lines = !look.lines;
@@ -694,7 +714,7 @@ document.getElementById('reset').addEventListener('click', () => {
 });
 document.getElementById('copy').addEventListener('click', () => {
   const settings = document.getElementById('settings');
-  settings.value = JSON.stringify(Object.fromEntries(dials.map(dial => [dial.name, Number(dial.input.value)])));
+  settings.value = JSON.stringify({ ...Object.fromEntries(dials.map(dial => [dial.name, Number(dial.input.value)])), mute });
   settings.hidden = false;
   settings.select();
   if (navigator.clipboard) navigator.clipboard.writeText(settings.value).catch(() => {});
