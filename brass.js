@@ -9,7 +9,9 @@
 // Every instrument is the same model; a trumpet, a horn and a tuba differ only in their part settings.
 
 const CONTROL_RATE = 1000;  // control points a second
-const NOTE_INDEX = { C: 0, Db: 1, D: 2, Eb: 3, E: 4, F: 5, Gb: 6, G: 7, Ab: 8, A: 9, Bb: 10, B: 11 };
+const NOTE_INDEX = {
+  C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11,
+};
 
 function midi(name) {
   return NOTE_INDEX[name.slice(0, -1)] + 12 * (Number(name.slice(-1)) + 1);

@@ -15,6 +15,7 @@ Press **Play**. **Waves**, **Score** and **Bells** switch the visualization. Wav
 - switch each instrument on or off
 - loop a section (`[` and `]` set the loop's start and end at the playhead, `l` toggles it)
 - move the trumpet tone sliders (brightness, vibrato, breath noise, and so on) and the room and hall levels while it plays
+- in the Waves view, turn the melody lines on or off, change the angle the waves' history recedes at, and move the horns closer together
 - copy the current slider values as JSON
 
 ## How it works
